@@ -5,9 +5,12 @@
   const CHANGES = [
     {
       version: '0.3.2',
-      title: 'Tidier highlights',
+      title: 'Menus and highlights, fixed',
       new: [],
-      fixed: ['In Soft paper, the search bar, address bar and Ctrl+K show one clean highlight instead of a second box inside.'],
+      fixed: [
+        'In Soft paper, menus that open to the side (Move to workspace, Move to window, Remind me) show again, and long menus scroll.',
+        'In Soft paper, the search bar, address bar and Ctrl+K show one clean highlight instead of a second box inside.',
+      ],
       thanks: [],
     },
     {

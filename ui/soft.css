@@ -59,7 +59,7 @@
 /* Floating things: menus, suggestions, palette, dialogs. One soft shadow, no hard border. */
 :root[data-look="soft"] :is(.menu, .suggest, .palette, .ctx-menu, .cm-sub) {
   border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: var(--r-l);
-  background: var(--surface); padding: 4px; overflow: hidden;
+  background: var(--surface); padding: 4px; /* (no overflow: hidden here: submenus open outside the menu, and long menus scroll) */
 }
 :root[data-look="soft"] .menu .menu-label { border-bottom: 0; }
 :root[data-look="soft"] :is(.mm-row, .cm-item, .pal-row, .ws-row, .sg, .mm-item) { border-radius: var(--r-m); border-bottom: 0; }

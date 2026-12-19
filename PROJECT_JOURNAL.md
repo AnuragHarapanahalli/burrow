@@ -527,6 +527,10 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - Your first `npm run release` created **two** v0.2.0 releases: electron-builder uploads the installer and the portable copy at the same time, and when no release exists yet both uploads create one. `latest.yml` (needed for auto-update) didn't arrive.
 - Fix: `npm run release` now runs `scripts/release.js`, which creates the one release first (or stops if there are duplicates), then builds and uploads into it, and finally checks that all four files are there (installer, blockmap, portable, latest.yml).
 
+**2026-12-19 — Submenus cut off in Soft paper (v0.3.2)**
+- Soft paper's menu rule had `overflow: hidden` (for the rounded corners). That clipped every submenu that opens to the side, and stopped the bookmarks and split-view menus from scrolling. Removed.
+- The older tests missed it because they clicked the submenu by script, which works even when it can't be seen. The new check uses the real mouse and looks at what is actually on screen, in both looks.
+
 **2026-12-19 — One highlight per bar (v0.3.2)**
 - In Soft paper the new tab's search field drew its own focus box inside the bar, on top of Classic's block shadow. Cause: Soft paper's general keyboard-focus rule was stronger than the rules that keep such fields quiet. Now the bar gets one soft halo (same for Search and Ask); also fixed for the address bar, Ctrl+K and menus. The `v030` self-test part checks it in both looks.
 

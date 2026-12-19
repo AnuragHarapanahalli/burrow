@@ -2224,6 +2224,29 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     await js('hideOverlay()');
     tabs.close(st.id);
 
+    // --- Menus aren't cut off: submenus open to the side, long menus scroll (real mouse, both looks) ---
+    for (const lk of ['soft', 'classic']) {
+      setTheme({ look: lk });
+      await until(async () => (await look()) === lk);
+      await js("window.__sub = null; cmOpen([{ id: 'a', label: 'First' }, { id: 'more', label: 'Move to window', sub: [{ id: 'w2', label: 'Window 2' }] }], 200, 60, (id) => { window.__sub = id; })");
+      const at = (sel) => js(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2); return { x, y, seen: !!document.elementFromPoint(x, y)?.closest('${sel}') }; })()`);
+      const parent = await at('#ctxMenu > .cm-cell:nth-child(2) > .cm-item');
+      ui.webContents.sendInputEvent({ type: 'mouseMove', x: parent.x, y: parent.y });
+      const opened = await until(() => js("!document.querySelector('#ctxMenu .cm-sub').hidden"));
+      await wait(200);
+      const p = await at('#ctxMenu .cm-sub .cm-item');
+      check(opened && p.seen, `${lk}: hovering "Move to window" shows its submenu next to the menu`);
+      await shot('83-submenu-' + lk);
+      ui.webContents.sendInputEvent({ type: 'mouseMove', x: p.x, y: p.y });
+      ui.webContents.sendInputEvent({ type: 'mouseDown', x: p.x, y: p.y, button: 'left', clickCount: 1 });
+      ui.webContents.sendInputEvent({ type: 'mouseUp', x: p.x, y: p.y, button: 'left', clickCount: 1 });
+      check(await until(() => js("window.__sub === 'w2'")), `${lk}: and clicking in it works`);
+      await js('hideOverlay()');
+      check(await js("['bmMenu', 'splitPick'].every((id) => getComputedStyle(document.getElementById(id)).overflowY === 'auto')"), `${lk}: long menus (bookmarks, split view) can scroll`);
+    }
+    setTheme({ look: 'soft' });
+    await until(async () => (await look()) === 'soft');
+
     // --- What's new 0.3.0: pick the look right there ---
     showWhatsNew('0.2.5', '0.3.0', mainWin);
     check(await until(() => js("!document.getElementById('whatsNew').hidden && !!document.getElementById('wnLookSeg')")), "the 0.3.0 “What's new” offers Soft paper or Classic");
