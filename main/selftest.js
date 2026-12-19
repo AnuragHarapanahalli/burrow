@@ -102,6 +102,8 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     // --- Report a bug ---
     await pjs("document.getElementById('bugBtn').click()");
     check(await until(async () => (await pjs("document.getElementById('bugDialog').open"))), 'Report a bug opens the form');
+    const bugField = await pjs("(() => { const s = getComputedStyle(document.getElementById('bugTitle')); return { focused: document.activeElement.id, outline: s.outlineStyle, shadow: s.boxShadow }; })()");
+    check(bugField.focused === 'bugTitle' && bugField.outline === 'none' && / 0px 0px 0px 3px$/.test(bugField.shadow), 'ready to type the title, with one highlight around it (' + JSON.stringify(bugField) + ')');
     await shot('00c-bug-form', true);
     tabs.active.view.webContents.focus();
     tabs.active.view.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });

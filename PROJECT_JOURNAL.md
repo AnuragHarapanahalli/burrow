@@ -547,7 +547,7 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - The older tests missed it because they clicked the submenu by script, which works even when it can't be seen. The new check uses the real mouse and looks at what is actually on screen, in both looks.
 
 **2026-12-19 — One highlight per bar (v0.3.2)**
-- In Soft paper the new tab's search field drew its own focus box inside the bar, on top of Classic's block shadow. Cause: Soft paper's general keyboard-focus rule was stronger than the rules that keep such fields quiet. Now the bar gets one soft halo (same for Search and Ask); also fixed for the address bar, Ctrl+K and menus. The `v030` self-test part checks it in both looks.
+- In Soft paper the new tab's search field drew its own focus box inside the bar, on top of Classic's block shadow. Cause: Soft paper's general keyboard-focus rule was stronger than the rules that keep such fields quiet. Now the bar gets one soft halo (same for Search and Ask); also fixed for the address bar, Ctrl+K, menus and form fields (bug report, quick links, time limits, the gate). The `v030` self-test part checks it in both looks.
 
 **2026-11-20 — Google sign-in, a new approach (v0.3.1)**
 - The Firefox disguise (0.2.1–0.3.0) still got "This browser or app may not be secure". Research: other Electron browsers found that Google spots a Chromium engine claiming to be Firefox (Orca measured 3/6 rejected directly, 4/4 via a redirect, i.e. the Gmail path), while an honest Electron identity on the sign-in pages (Orca, 0/4 rejected) or filling in window.chrome.app/csi/loadTimes (Nuphos, a real account got through) worked.

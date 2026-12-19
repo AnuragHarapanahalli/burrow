@@ -13,7 +13,7 @@
       fixed: [
         '“Move to window → New window” works for a window’s only tab too: the tab moves, and the old window stays with a new tab.',
         'In Soft paper, menus that open to the side (Move to workspace, Move to window, Remind me) show again, and long menus scroll.',
-        'In Soft paper, the search bar, address bar and Ctrl+K show one clean highlight instead of a second box inside.',
+        'In Soft paper, the search bar, address bar, Ctrl+K and form fields show one clean highlight instead of two.',
       ],
       thanks: [],
     },
