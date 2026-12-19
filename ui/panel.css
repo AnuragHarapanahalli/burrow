@@ -123,7 +123,7 @@
 .panel-mochi .mochi-svg { animation: bob 2.4s steps(2) infinite; }
 
 /* ---------- Overlay: floats above websites ---------- */
-.overlay { position: fixed; inset: 0; z-index: 10; }
+.overlay { position: fixed; inset: 0; z-index: 10; -webkit-app-region: no-drag; /* a click on the tab strip closes an open menu */ }
 .overlay[hidden] { display: none; }
 .backdrop { position: absolute; inset: 0; }
 .menu, .suggest {

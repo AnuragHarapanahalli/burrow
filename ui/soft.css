@@ -163,6 +163,8 @@
 /* New tab search bar: one soft halo around the whole bar, the same for Search and Ask. */
 :root[data-look="soft"] .search:focus-within, :root[data-look="soft"] body.ask-mode .search:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 3px var(--halo); }
 :root[data-look="soft"] .search .hint { border-radius: var(--r-s); }
+/* Mochi's menu on the new tab: the same floating card as the other menus. */
+:root[data-look="soft"] .mochi-menu { border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: var(--r-l); background: var(--surface); padding: 4px; }
 :root[data-look="soft"] .steps li.current button { border-radius: var(--r-m); }
 
 /* Loading tabs show a small spinner where the icon goes (Classic keeps its blinking pixel). */

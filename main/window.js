@@ -1,7 +1,7 @@
 // One Burrow window: its frame, its interface (UI view), its tabs, and its keyboard shortcuts.
 // The main window saves its tabs; a private window uses a throwaway in-memory session.
 const path = require('path');
-const { BaseWindow, WebContentsView, session: Session } = require('electron');
+const { BaseWindow, WebContentsView, screen, session: Session } = require('electron');
 const { Tabs } = require('./tabs');
 const { Downloads } = require('./downloads');
 const { Toasts } = require('./toasts');
@@ -152,11 +152,27 @@ class BurrowWindow {
       if (this.full === 'video') this.exitFullscreen();
       else if (this.full === 'browser') { this.full = null; this.peek = false; this.fsExit = false; this.fsHint = null; this.relayout(); this.tabs.raiseActive(); this.sendFullscreen(); }
     });
+    // Right-clicking the empty part of the tab strip: Windows treats it as a title bar and would show its
+    // own menu (Restore, Move, Size…). Show Burrow's instead. (Elsewhere, e.g. Alt+Space, Windows' stays.)
+    this.win.on('system-context-menu', (e) => {
+      const p = this.cursorPoint();
+      const b = this.win.getContentBounds();
+      const x = p.x - b.x, y = p.y - b.y;
+      if (this.full || x < 0 || y < 0 || x >= b.width || y >= this.layout.top) return;
+      e.preventDefault();
+      this.openStripMenu(x, y);
+    });
     // The back / forward buttons on the side of many mice.
     this.win.on('app-command', (_e, cmd) => {
       if (cmd === 'browser-backward') this.tabs.back();
       else if (cmd === 'browser-forward') this.tabs.forward();
     });
+  }
+
+  cursorPoint() { return screen.getCursorScreenPoint(); } // (the self-test points this somewhere fixed)
+  openStripMenu(x, y) {
+    this.ui.webContents.focus(); // so the arrow keys and Esc work in the menu
+    this.send('strip-menu', { x, y, maximized: this.win.isMaximized() });
   }
 
   // ---------- Messages to this window's interface ----------

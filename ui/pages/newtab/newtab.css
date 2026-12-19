@@ -200,7 +200,7 @@ body.mochi-off .mochi-spot { display: none; }
 
 /* ---------- Mochi's menu (click Mochi) ---------- */
 .mochi-menu {
-  position: absolute; right: 0; bottom: calc(100% + 10px); width: 250px; z-index: 5;
+  position: absolute; right: 0; bottom: calc(100% + 10px); width: 270px; z-index: 5;
   background: var(--bg); border: var(--rule); box-shadow: var(--float-shadow); animation: pop .14s steps(3);
 }
 .mochi-menu[hidden] { display: none; }
@@ -212,7 +212,9 @@ body.mochi-off .mochi-spot { display: none; }
   font: inherit; font-size: 14px; font-weight: 500; color: var(--fg); background: none; border: 0; cursor: pointer;
   transition: background-color .08s, color .08s;
 }
-.mm-item:hover, .mm-item:focus-visible { background: var(--sel-bg); color: var(--sel-fg); outline: 0; }
+.mm-item:focus { background: var(--sel-bg); color: var(--sel-fg); outline: 0; }
 .mm-item .ico { width: 14px; height: 14px; flex: none; display: grid; place-items: center; font-family: 'Silkscreen', monospace; font-size: 10px; }
 .mm-item .ico i { display: block; width: 8px; height: 8px; background: var(--accent); }
 .mm-sep { height: 1px; background: var(--line); margin: 4px 0; }
+/* What the highlighted item does. Always two lines tall, so the menu doesn't jump. */
+.mm-hint { margin: 0; padding: 8px 12px; border-top: var(--hair); min-height: calc(2 * 1.4em + 17px); font-size: 12.5px; line-height: 1.4; color: var(--muted); }

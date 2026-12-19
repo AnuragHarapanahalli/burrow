@@ -263,13 +263,38 @@ document.addEventListener('contextmenu', (e) => {
   if (tab && !tab.classList.contains('closing')) { cmTabMenu(Number(tab.dataset.id), x, y); return; }
   const mark = e.target.closest('#bmItems [data-i]');
   if (mark) { const b = barMarks[Number(mark.dataset.i)]; if (b) cmBookmarkMenu(b, x, y); return; }
-  if (e.target.closest('#tabs, #sideTabs, .strip, #newTab')) {
-    cmOpen([
-      { id: 'new', label: 'New tab', key: 'CTRL T' },
-      { id: 'reopen', label: 'Reopen closed tab', key: 'CTRL SHIFT T' },
-    ], x, y, (cmd) => (cmd === 'new' ? B.tabs.create() : B.tabs.reopen()));
-  }
+  if (e.target.closest('#tabs, #sideTabs, .strip, #newTab')) B.stripMenu.open(x, y);
 });
+
+// =============== The empty part of the tab strip ===============
+// (The main process opens this: Windows treats that area as the title bar, so the right-click
+// arrives there. It replaces Windows' own Restore / Move / Size menu.)
+function cmStripMenu({ x, y, maximized }) {
+  const bar = !!UI.theme?.prefs?.bookmarksBar;
+  const side = !$('sidebar').hidden;
+  cmOpen([
+    { id: 'new', label: 'New tab', key: 'CTRL T' },
+    { id: 'window', label: 'New window', key: 'CTRL N' },
+    { id: 'private', label: 'New private window', key: 'CTRL SHIFT N' },
+    { id: 'reopen', label: 'Reopen closed tab', key: 'CTRL SHIFT T', disabled: !UI.state.canReopen },
+    { sep: true },
+    { id: 'bar', label: bar ? 'Hide bookmarks bar' : 'Show bookmarks bar', key: 'CTRL SHIFT B' },
+    { id: 'side', label: side ? 'Show tabs at the top' : 'Show tabs at the side' },
+    { sep: true },
+    { id: 'minimize', label: 'Minimise' },
+    { id: 'maximize', label: maximized ? 'Restore' : 'Maximise' },
+    { id: 'close', label: 'Close window', key: 'ALT F4' },
+  ], x, y, (cmd) => {
+    if (cmd === 'new') B.tabs.create();
+    else if (cmd === 'window') B.openWindow();
+    else if (cmd === 'private') B.openPrivate();
+    else if (cmd === 'reopen') B.tabs.reopen();
+    else if (cmd === 'bar') B.setPrefs({ bookmarksBar: !bar });
+    else if (cmd === 'side') B.setPrefs({ tabsMode: side ? 'top' : 'side' });
+    else B.windowControl(cmd);
+  });
+}
+B.stripMenu.onOpen(cmStripMenu);
 
 // =============== Dropping a tab dragged from another window ===============
 // Which visible slot is under (x, y)? Used by the main process when a tab is dropped here.

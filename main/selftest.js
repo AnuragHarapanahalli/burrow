@@ -2334,6 +2334,107 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     srv31.close();
     }
 
+    if (section('v032')) {
+    // ================= v0.3.2: New window for the only tab, the tab strip's own menu, Mochi's hints =================
+    const normal32 = () => [...windows].filter((w) => !w.isPrivate && !w.win.isDestroyed());
+    const spot = (sel) => js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+    const mouse = (wc, type, p, button) => wc.sendInputEvent({ type, x: p.x, y: p.y, ...(button ? { button, clickCount: 1 } : {}) });
+    const click32 = (p) => { mouse(ui.webContents, 'mouseMove', p); mouse(ui.webContents, 'mouseDown', p, 'left'); mouse(ui.webContents, 'mouseUp', p, 'left'); };
+    const menuOpen = () => js("!document.getElementById('ctxMenu').hidden");
+    const labels = () => js("[...document.querySelectorAll('#ctxMenu > .cm-cell > .cm-item .cm-label')].map((x) => x.textContent)");
+
+    // --- Move to window → New window, with the window's only tab (real mouse) ---
+    while (tabs.tabs.length > 1) tabs.close(tabs.tabs[tabs.tabs.length - 1].id, { keepWindow: true });
+    const only = tabs.active;
+    await ready(only);
+    const onlyWc = only.view.webContents;
+    await until(() => js("document.querySelectorAll('#tabs .tab:not(.closing)').length === 1"));
+    await wait(300); // (closing tabs slide away)
+    const tp = await spot('#tabs .tab:not(.closing) .title');
+    mouse(ui.webContents, 'mouseDown', tp, 'right');
+    mouse(ui.webContents, 'mouseUp', tp, 'right');
+    check(await until(menuOpen) && (await labels()).includes('Move to window'), 'right-clicking a tab opens its menu');
+    const tagged = await js("(() => { const b = [...document.querySelectorAll('#ctxMenu > .cm-cell > .cm-item')].find((x) => x.textContent.includes('Move to window')); b.parentElement.id = 'mwCell'; return true; })()");
+    mouse(ui.webContents, 'mouseMove', await spot('#mwCell > .cm-item'));
+    await until(() => js("!document.querySelector('#mwCell > .cm-sub').hidden"));
+    const before32 = new Set(normal32());
+    click32(await spot('#mwCell > .cm-sub .cm-cell:last-child .cm-item'));
+    check(tagged && await until(() => normal32().length === before32.size + 1, 5000), 'Move to window → New window opens a new window, even for the only tab');
+    const nw = normal32().find((w) => !before32.has(w));
+    check(nw && nw.tabs.tabs.length === 1 && nw.tabs.active.view.webContents === onlyWc, 'the same live tab moved there');
+    check(!mainWin.win.isDestroyed() && tabs.tabs.length === 1 && tabs.active.url.startsWith('burrow://newtab'), 'and the old window stays, with a new tab');
+    nw?.win.close();
+    await until(() => normal32().length === before32.size);
+
+    // --- Right-click on the empty tab strip: Burrow's menu instead of Windows' ---
+    mainWin.win.focus();
+    const cp = await spot('.caption-space');
+    const cb = mainWin.win.getContentBounds();
+    const realCursor = mainWin.cursorPoint;
+    mainWin.cursorPoint = () => ({ x: cb.x + cp.x, y: cb.y + cp.y });
+    // The right-click exactly as Windows delivers it to a title bar (sent to this test window only).
+    const phys = require('electron').screen.dipToScreenPoint(mainWin.cursorPoint());
+    const sf = require('electron').screen.getDisplayMatching(mainWin.win.getBounds()).scaleFactor;
+    const inWin = { x: Math.round(cp.x * sf), y: Math.round(cp.y * sf) }; // (the press is on the title bar; the release arrives inside the window)
+    const hwnd = mainWin.win.getNativeWindowHandle().readBigUInt64LE(0).toString();
+    let sys = 0;
+    mainWin.win.on('system-context-menu', () => { sys++; });
+    const ps = `$s='[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'; $u=Add-Type -MemberDefinition $s -Name U -Namespace W -PassThru; [void]$u::SetProcessDPIAware(); $l=[IntPtr](${(phys.y << 16) | (phys.x & 0xffff)}); [void]$u::PostMessage([IntPtr]${hwnd}, 0xA4, [IntPtr]2, $l); [void]$u::PostMessage([IntPtr]${hwnd}, 0x205, [IntPtr]0, [IntPtr](${(inWin.y << 16) | (inWin.x & 0xffff)}))`;
+    require('child_process').execFile('powershell.exe', ['-NoProfile', '-Command', ps], () => {});
+    check(await until(menuOpen, 10000) && sys === 1, "right-clicking the empty tab strip opens Burrow's menu, not Windows'");
+    check((await labels()).join() === 'New tab,New window,New private window,Reopen closed tab,Hide bookmarks bar,Show tabs at the side,Minimise,Maximise,Close window', 'with: ' + (await labels()).join(', '));
+    await shot('84-strip-menu');
+    mainWin.cursorPoint = realCursor;
+    const stripPick = async (label) => {
+      if (!(await menuOpen())) { mainWin.openStripMenu(cp.x, cp.y); await until(menuOpen); }
+      await js(`(() => { [...document.querySelectorAll('#ctxMenu .cm-item')].find((b) => b.querySelector('.cm-label').textContent === ${JSON.stringify(label)}).closest('.cm-cell').id = 'pk'; })()`);
+      click32(await spot('#pk > .cm-item'));
+      await until(async () => !(await menuOpen()));
+    };
+    await stripPick('New tab');
+    check(await until(() => tabs.tabs.length === 2), 'New tab works');
+    await stripPick('Show tabs at the side');
+    check(await until(() => js("!document.getElementById('sidebar').hidden")), 'Show tabs at the side works');
+    await stripPick('Show tabs at the top');
+    check(await until(() => js("document.getElementById('sidebar').hidden")), 'and back to the top');
+    await stripPick('Maximise');
+    check(await until(() => mainWin.win.isMaximized()), 'Maximise works');
+    mainWin.openStripMenu(cp.x, cp.y);
+    check(await until(async () => (await menuOpen()) && (await labels()).includes('Restore')), 'then it offers Restore');
+    await stripPick('Restore');
+    check(await until(() => !mainWin.win.isMaximized()), 'which works too');
+
+    // --- Mochi's menu: a description for each item, one highlight ---
+    const nt32 = tabs.active;
+    await ready(nt32, 'newtab');
+    const page32 = (c) => nt32.view.webContents.executeJavaScript(c);
+    for (const [lk, md] of [['soft', 'dark'], ['classic', 'light']]) {
+      setTheme({ look: lk, mode: md });
+      await until(async () => (await page32('document.documentElement.dataset.look + document.documentElement.dataset.mode')) === lk + md);
+      nt32.view.webContents.focus();
+      await page32("document.getElementById('mochi').click()");
+      await until(() => page32("!document.getElementById('mochiMenu').hidden"));
+      const seen = [];
+      for (const id of ['pet', 'hop', 'focus', 'tidy', 'report', 'wardrobe', 'night', 'settings']) {
+        const p = await page32(`(() => { const r = document.querySelector('[data-mm=${id}]').getBoundingClientRect(); return { x: Math.round(r.left + 60), y: Math.round(r.top + r.height / 2) }; })()`);
+        // (Your real mouse passing over the test window can move the highlight: point again if so.)
+        const read = () => page32("(() => { const base = getComputedStyle(document.querySelector('.mm-head')).backgroundColor; return { id: document.activeElement.dataset.mm, hint: document.getElementById('mmHint').textContent, lit: [...document.querySelectorAll('.mm-item')].filter((b) => getComputedStyle(b).backgroundColor !== base).length, h: document.getElementById('mochiMenu').offsetHeight }; })()");
+        let got = null;
+        for (let n = 0; n < 5 && !(got?.id === id && got.lit === 1); n++) {
+          mouse(nt32.view.webContents, 'mouseMove', { x: p.x + n, y: p.y });
+          await until(async () => { got = await read(); return got.id === id && got.lit === 1; }, 600);
+        }
+        seen.push({ ...got, want: id });
+        if (id === 'tidy') await capture(nt32.view.webContents, path.join(dir, `85-mochi-hints-${lk}-page.png`));
+      }
+      check(new Set(seen.map((s) => s.hint)).size === 8 && seen.every((s) => s.id === s.want && s.hint.length > 20), `${lk}: hovering each of Mochi's eight items says what it does (${seen.map((s) => s.id).join()})`);
+      check(seen.every((s) => s.lit === 1), `${lk}: only the item you're on is highlighted (${seen.map((s) => s.lit).join()})`);
+      check(new Set(seen.map((s) => s.h)).size === 1, `${lk}: and the menu never changes size (${[...new Set(seen.map((s) => s.h))].join()})`);
+      await page32('closeMochiMenu()');
+    }
+    setTheme({ look: 'soft', mode: 'light' });
+    }
+
     if (section('windows')) {
     // ================= Windows + dragging tabs =================
     const tabCenters = () => js("[...document.querySelectorAll('#tabs .tab:not(.closing)')].map((t) => [t, t.getBoundingClientRect()]).map(([t, r]) => ({ id: +t.dataset.id, x: r.left + r.width / 2, y: r.top + r.height / 2 }))");

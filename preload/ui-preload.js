@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('burrow', {
   setPrefs: send('prefs:set'),
   openPrivate: send('window:private'),
   openWindow: send('window:new'),
+  windowControl: send('window:control'),
+  stripMenu: { open: send('window:strip-menu'), onOpen: listen('strip-menu') },
   otherWindows: () => ipcRenderer.invoke('windows:others'),
   readClipboard: () => ipcRenderer.invoke('clip:read'),
   perms: {

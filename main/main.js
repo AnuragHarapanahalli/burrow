@@ -501,6 +501,13 @@ function registerIpc() {
   on('theme:set', (_w, patch) => setTheme(patch));
   on('window:private', () => ctx.openPrivate());
   on('window:new', () => openWindow());
+  // The tab strip's menu: minimise, maximise / restore, close (and opening it from inside the interface).
+  on('window:control', (w, what) => {
+    if (what === 'minimize') w.win.minimize();
+    else if (what === 'maximize') { if (w.win.isMaximized()) w.win.unmaximize(); else w.win.maximize(); }
+    else if (what === 'close') w.win.close();
+  });
+  on('window:strip-menu', (w, x, y) => w.openStripMenu(Number(x) || 0, Number(y) || 0));
   on('fullscreen:peek', (w, on) => { w.uiHovered = !!on; w.setPeek(!!on); });
   on('fullscreen:toggle', (w) => w.toggleBrowserFull());
   // "What's new" any time (Settings → About, Ctrl+K): this version and the one before
@@ -570,8 +577,9 @@ function registerIpc() {
   on('tab:move-window', (w, id, target) => {
     if (w.isPrivate) return;
     if (target === 'new') {
-      const tab = w.tabs.detach(Number(id));
+      const tab = w.tabs.detach(Number(id), { allowLast: true });
       if (!tab) return;
+      if (!w.tabs.tabs.length) w.tabs.create(NEWTAB); // it was the only tab: this window stays, with a new tab
       const b = w.win.getBounds();
       openWindow({ adoptTab: tab, bounds: { x: b.x + 40, y: b.y + 40, width: b.width, height: b.height } });
       return;

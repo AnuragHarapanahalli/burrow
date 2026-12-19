@@ -527,6 +527,12 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - Your first `npm run release` created **two** v0.2.0 releases: electron-builder uploads the installer and the portable copy at the same time, and when no release exists yet both uploads create one. `latest.yml` (needed for auto-update) didn't arrive.
 - Fix: `npm run release` now runs `scripts/release.js`, which creates the one release first (or stops if there are duplicates), then builds and uploads into it, and finally checks that all four files are there (installer, blockmap, portable, latest.yml).
 
+**2026-12-19 — Tab strip menu, New window, Mochi's hints (v0.3.2)**
+- **Move to window → New window** did nothing when the tab was the window's only one (Burrow refused silently). Now the tab moves to the new window and the old window stays with a new tab.
+- **Right-clicking the empty tab strip** showed Windows' title-bar menu (Restore, Move, Size…), because Windows treats that area as the title bar. Burrow now shows its own menu there, including minimise / maximise / close. Windows' menu is still there with Alt+Space.
+- **Mochi's menu** has a line at the bottom saying what the highlighted item does (also read out by screen readers). Mouse and keyboard now share one highlight (two rows could be lit before), and the menu is a rounded card in Soft paper.
+- Self-test: new `v032` part for just these.
+
 **2026-12-19 — Submenus cut off in Soft paper (v0.3.2)**
 - Soft paper's menu rule had `overflow: hidden` (for the rounded corners). That clipped every submenu that opens to the side, and stopped the bookmarks and split-view menus from scrolling. Removed.
 - The older tests missed it because they clicked the submenu by script, which works even when it can't be seen. The new check uses the real mouse and looks at what is actually on screen, in both looks.

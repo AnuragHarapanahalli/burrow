@@ -147,6 +147,19 @@ function pet() {
 
 // ---------- Click Mochi: a little menu of things to do together ----------
 const MM_ICON = { pet: '\u2665', hop: '\u25B2', focus: '\u25F7', tidy: '\u2713', report: '\u2261', wardrobe: '\u25C6', night: '\u263E', settings: '\u2026' };
+// One line about each, shown at the bottom of the menu for the item you're on.
+const MM_HINT = {
+  pet: () => 'Say hello. Mochi cheers up and says something back.',
+  hop: () => 'A quick jumping game: hop over things and collect carrots.',
+  focus: (i) => (i.session === 'focus' ? 'Stop early. Sites you limited can open again.'
+    : i.session === 'break' ? 'End the 5-minute break now.'
+      : '25 minutes with the sites on your limits list closed, then a 5-minute break.'),
+  tidy: () => "Finds duplicate tabs and ones you haven't opened in 3 days. You pick what closes.",
+  report: () => 'Your weekly report: time online, top sites and how your limits went.',
+  wardrobe: () => 'Spend the carrots you earn on outfits for Mochi.',
+  night: (i) => (i.night ? 'Go back to your normal colours.' : 'Warm, dim colours for the evening. Ends by itself at 06:00.'),
+  settings: () => 'How much Mochi talks, eye breaks and bedtime.',
+};
 async function openMochiMenu() {
   const info = (await window.burrowPage.mochiInfo?.()) || { isPrivate: true };
   const items = [
@@ -165,7 +178,7 @@ async function openMochiMenu() {
   }
   $('mmCarrots').textContent = info.isPrivate ? '' : `${info.carrots || 0} CARROT${info.carrots === 1 ? '' : 'S'}`;
   $('mmItems').innerHTML = items.map((it) => (it
-    ? `<button class="mm-item" role="menuitem" data-mm="${it[0]}"><span class="ico" aria-hidden="true">${MM_ICON[it[0]]}</span>${it[1]}</button>`
+    ? `<button class="mm-item" role="menuitem" data-mm="${it[0]}" aria-description="${MM_HINT[it[0]](info)}"><span class="ico" aria-hidden="true">${MM_ICON[it[0]]}</span>${it[1]}</button>`
     : '<div class="mm-sep" role="separator"></div>')).join('');
   $('bubble').hidden = true;
   $('mochiMenu').hidden = false;
@@ -184,6 +197,9 @@ $('mochi').addEventListener('click', (e) => {
   e.stopPropagation();
   if ($('mochiMenu').hidden) openMochiMenu(); else closeMochiMenu();
 });
+// Mouse and arrow keys share one highlight, and the line at the bottom describes that item.
+$('mmItems').addEventListener('mouseover', (e) => e.target.closest('[data-mm]')?.focus({ preventScroll: true }));
+$('mmItems').addEventListener('focusin', (e) => { $('mmHint').textContent = e.target.closest('[data-mm]')?.getAttribute('aria-description') || ''; });
 $('mmItems').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mm]');
   if (!b) return;

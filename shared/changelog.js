@@ -6,8 +6,12 @@
     {
       version: '0.3.2',
       title: 'Menus and highlights, fixed',
-      new: [],
+      new: [
+        'Right-click the empty part of the tab strip for a Burrow menu: new tab or window, bookmarks bar, tabs at the side, minimise, maximise, close.',
+        "Mochi's menu tells you what each thing does as you move over it.",
+      ],
       fixed: [
+        '“Move to window → New window” works for a window’s only tab too: the tab moves, and the old window stays with a new tab.',
         'In Soft paper, menus that open to the side (Move to workspace, Move to window, Remind me) show again, and long menus scroll.',
         'In Soft paper, the search bar, address bar and Ctrl+K show one clean highlight instead of a second box inside.',
       ],
