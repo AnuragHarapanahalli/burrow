@@ -26,6 +26,9 @@
 /* ================= Everywhere ================= */
 /* Keyboard focus: a soft 3 px halo in the accent colour. */
 :root[data-look="soft"] :focus-visible { outline: 3px solid var(--halo); outline-offset: 1px; }
+/* …except where something else already shows it: fields inside a bar (the bar gets the halo), and menus
+   (the current row is tinted). Without this, the field draws a second box inside the bar. */
+:root[data-look="soft"] :is(.search input, .address input, #palInput, .ctx-menu, .split-pick, .mm-row, .cm-item, .mm-item):focus-visible { outline: 0; }
 /* The pixel font only for numbers, keys and tiny badges; words become small-caps sans. */
 :root[data-look="soft"] .pixel {
   font-family: var(--sans); font-variant-caps: all-small-caps; font-size: 12.5px; letter-spacing: .05em; font-weight: 600;
@@ -157,7 +160,9 @@
 :root[data-look="soft"] .chooser-grid button, :root[data-look="soft"] .bug-btn,
 :root[data-look="soft"] .breathe-btn, :root[data-look="soft"] .open-btn, :root[data-look="soft"] .rtools button { border-radius: var(--r-m); }
 :root[data-look="soft"] :is(.chooser-grid button, .bug-btn, .breathe-btn:not(:disabled), .open-btn):hover { background: var(--ink-hover); color: var(--fg); border-color: var(--line); }
-:root[data-look="soft"] body.ask-mode .search:focus-within { box-shadow: 0 0 0 3px var(--halo); }
+/* New tab search bar: one soft halo around the whole bar, the same for Search and Ask. */
+:root[data-look="soft"] .search:focus-within, :root[data-look="soft"] body.ask-mode .search:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 3px var(--halo); }
+:root[data-look="soft"] .search .hint { border-radius: var(--r-s); }
 :root[data-look="soft"] .steps li.current button { border-radius: var(--r-m); }
 
 /* Loading tabs show a small spinner where the icon goes (Classic keeps its blinking pixel). */

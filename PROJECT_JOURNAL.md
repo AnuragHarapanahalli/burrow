@@ -527,6 +527,9 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - Your first `npm run release` created **two** v0.2.0 releases: electron-builder uploads the installer and the portable copy at the same time, and when no release exists yet both uploads create one. `latest.yml` (needed for auto-update) didn't arrive.
 - Fix: `npm run release` now runs `scripts/release.js`, which creates the one release first (or stops if there are duplicates), then builds and uploads into it, and finally checks that all four files are there (installer, blockmap, portable, latest.yml).
 
+**2026-12-19 — One highlight per bar (v0.3.2)**
+- In Soft paper the new tab's search field drew its own focus box inside the bar, on top of Classic's block shadow. Cause: Soft paper's general keyboard-focus rule was stronger than the rules that keep such fields quiet. Now the bar gets one soft halo (same for Search and Ask); also fixed for the address bar, Ctrl+K and menus. The `v030` self-test part checks it in both looks.
+
 **2026-11-20 — Google sign-in, a new approach (v0.3.1)**
 - The Firefox disguise (0.2.1–0.3.0) still got "This browser or app may not be secure". Research: other Electron browsers found that Google spots a Chromium engine claiming to be Firefox (Orca measured 3/6 rejected directly, 4/4 via a redirect, i.e. the Gmail path), while an honest Electron identity on the sign-in pages (Orca, 0/4 rejected) or filling in window.chrome.app/csi/loadTimes (Nuphos, a real account got through) worked.
 - **Your real sign-in (2026-11-20): "both" was refused; "Chrome pieces" signed you in.** So "Chrome pieces" is the default; "both" and "Electron identity" stay as fallbacks (`main/signin.js`, `preload/tab-preload.js`). Ctrl+K → "Google sign-in method" picks one; if Google's "Couldn't sign you in" page appears, a message offers the next method and goes back to sign-in.

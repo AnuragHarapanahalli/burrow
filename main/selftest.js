@@ -2193,6 +2193,37 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     toastsNow().forEach((t) => mainWin.toasts.dismiss(t.id));
     check(await until(() => mainWin.toasts.view.getBounds().width === 0), 'dismissed messages leave nothing behind (the page is clickable again)');
 
+    // --- One highlight per bar: the field inside never draws its own box (new tab, address bar, Ctrl+K) ---
+    const ring = (sel, bar) => `(() => { const f = document.querySelector('${sel}'); f.focus(); const b = f.closest('${bar}'); return { on: document.activeElement === f, field: getComputedStyle(f).outlineStyle, bar: getComputedStyle(b).boxShadow }; })()`;
+    const st = tabs.create();
+    await ready(st);
+    const pageJs = (code) => st.view.webContents.executeJavaScript(code);
+    for (const [lk, md] of [['soft', 'dark'], ['soft', 'light'], ['classic', 'light']]) {
+      setTheme({ look: lk, mode: md });
+      await until(async () => (await pageJs('document.documentElement.dataset.look + document.documentElement.dataset.mode')) === lk + md);
+      st.view.webContents.focus();
+      for (const m of ['search', 'ask']) {
+        await pageJs(`document.querySelector('#modeToggle [data-mode=${m}]').click()`);
+        await pageJs(ring('#q', '.search'));
+        await wait(250); // (the highlight fades in)
+        const r = await pageJs(ring('#q', '.search'));
+        check(r.on && r.field === 'none' && r.bar !== 'none' && (lk === 'classic' || / 0px 0px 0px 3px/.test(r.bar)), `new tab, ${lk} ${md}, ${m}: one highlight around the bar, none on the field (${JSON.stringify(r)})`);
+        await capture(st.view.webContents, path.join(dir, `82-search-${lk}-${md}-${m}-page.png`));
+      }
+      await pageJs("document.querySelector('#modeToggle [data-mode=search]').click()");
+    }
+    setTheme({ look: 'soft', mode: 'light' });
+    await until(async () => (await look()) === 'soft');
+    ui.webContents.focus();
+    const ar = await js(ring('#address', '.address'));
+    check(ar.on && ar.field === 'none', 'the address bar too (' + ar.field + ')');
+    await js('address.blur()');
+    await js('void openPalette()');
+    await wait(250);
+    check((await js(ring('#palInput', '.palette'))).field === 'none', 'and the Ctrl+K box');
+    await js('hideOverlay()');
+    tabs.close(st.id);
+
     // --- What's new 0.3.0: pick the look right there ---
     showWhatsNew('0.2.5', '0.3.0', mainWin);
     check(await until(() => js("!document.getElementById('whatsNew').hidden && !!document.getElementById('wnLookSeg')")), "the 0.3.0 “What's new” offers Soft paper or Classic");

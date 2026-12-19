@@ -4,6 +4,13 @@
 (function (root) {
   const CHANGES = [
     {
+      version: '0.3.2',
+      title: 'Tidier highlights',
+      new: [],
+      fixed: ['In Soft paper, the search bar, address bar and Ctrl+K show one clean highlight instead of a second box inside.'],
+      thanks: [],
+    },
+    {
       version: '0.3.1',
       title: 'Google sign-in, a new approach',
       new: [
