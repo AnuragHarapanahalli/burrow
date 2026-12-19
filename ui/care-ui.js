@@ -87,7 +87,6 @@ function crPickTime(tabId, x = 200, y = 60) {
   crPickTab = tabId;
   const d = new Date(Date.now() + 2 * 3600e3);
   d.setMinutes(0, 0, 0);
-  const pad = (n) => String(n).padStart(2, '0');
   $('remindAt').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   $('remindErr').hidden = true;
   showOverlay('remindPop');

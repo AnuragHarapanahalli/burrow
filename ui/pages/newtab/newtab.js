@@ -8,9 +8,8 @@ let tokens = null;
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 function tick() {
   const d = new Date();
-  const p = (n) => String(n).padStart(2, '0');
-  $('date').textContent = `${DAYS[d.getDay()]} ${p(d.getDate())}.${p(d.getMonth() + 1)} —`;
-  $('clock').textContent = `${p(d.getHours())}:${p(d.getMinutes())}`;
+  $('date').textContent = `${DAYS[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)} —`;
+  $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 tick();
 setInterval(tick, 1000);
@@ -184,7 +183,7 @@ async function openMochiMenu() {
   $('mochiMenu').hidden = false;
   $('mochi').setAttribute('aria-expanded', 'true');
   pose = 'wave'; drawMochi();
-  $('mmItems').querySelector('.mm-item')?.focus();
+  mmOn($('mmItems').querySelector('.mm-item'));
 }
 function closeMochiMenu() {
   if ($('mochiMenu').hidden) return;
@@ -198,8 +197,16 @@ $('mochi').addEventListener('click', (e) => {
   if ($('mochiMenu').hidden) openMochiMenu(); else closeMochiMenu();
 });
 // Mouse and arrow keys share one highlight, and the line at the bottom describes that item.
-$('mmItems').addEventListener('mouseover', (e) => e.target.closest('[data-mm]')?.focus({ preventScroll: true }));
-$('mmItems').addEventListener('focusin', (e) => { $('mmHint').textContent = e.target.closest('[data-mm]')?.getAttribute('aria-description') || ''; });
+// (Marked with a class, not :focus, so hovering also works while another window has the keyboard.)
+function mmOn(item) {
+  if (!item || item.classList.contains('on')) return;
+  $('mmItems').querySelector('.on')?.classList.remove('on');
+  item.classList.add('on');
+  $('mmHint').textContent = item.getAttribute('aria-description');
+  item.focus({ preventScroll: true });
+}
+$('mmItems').addEventListener('mouseover', (e) => mmOn(e.target.closest('[data-mm]')));
+$('mmItems').addEventListener('focusin', (e) => mmOn(e.target.closest('[data-mm]')));
 $('mmItems').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mm]');
   if (!b) return;
@@ -228,11 +235,9 @@ try {
 } catch { /* storage unavailable: skip the greeting */ }
 
 // ---------- Search engine: asked once, then never again ----------
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let askedEngine = false;
 function renderPrefs(prefs, ws) {
   window.renderQuickLinks?.(prefs.quickLinks || [], ws || null);
-  const engine = prefs.engines.find((e) => e.id === prefs.searchEngine);
   prefsNow = prefs;
   if (!modePinned && prefs.askMode === 'ai' && mode !== 'ask') setMode('ask'); else autoMode();
   updatePlaceholder();

@@ -3,8 +3,9 @@
 // its address, title, icon and back/forward history so it can wake up where it was.
 // Tabs belong to a workspace (Home, College, ...); only the current workspace's tabs are shown.
 const path = require('path');
-const { WebContentsView } = require('electron');
+const { app, WebContentsView } = require('electron');
 const { toUrl, displayUrl, NEWTAB } = require('./url');
+const { fullHost } = require('../shared/util');
 const Reader = require('./reader');
 const Volume = require('./volume');
 const SignIn = require('./signin');
@@ -160,14 +161,12 @@ class Tabs {
     // the page the same identity anyway.)
     const useSignInUA = (url) => {
       const ua = SignIn.uaFor(url);
-      if (ua !== (tab.signInUA || '')) { tab.signInUA = ua; wc.setUserAgent(ua || require('electron').app.userAgentFallback); }
+      if (ua !== (tab.signInUA || '')) { tab.signInUA = ua; wc.setUserAgent(ua || app.userAgentFallback); }
     };
-    wc.on('did-start-navigation', (e, legacyUrl, _inPlace, legacyMain) => {
-      const url = typeof legacyUrl === 'string' ? legacyUrl : e.url;
-      const isMain = typeof legacyMain === 'boolean' ? legacyMain : e.isMainFrame;
-      if (!isMain || e.isSameDocument) return;
-      useSignInUA(url);
-      const g = T().gate(url);
+    wc.on('did-start-navigation', (e) => {
+      if (!e.isMainFrame || e.isSameDocument) return;
+      useSignInUA(e.url);
+      const g = T().gate(e.url);
       if (g) setImmediate(() => { if (!wc.isDestroyed()) { wc.stop(); wc.loadURL(g).catch(() => {}); } });
     });
     // Links that open a new window become new tabs next to this one.
@@ -182,7 +181,7 @@ class Tabs {
   // Sites you've marked "never sleep" (Settings → Tabs, or Ctrl+K).
   neverSleeps(tab) {
     const never = this.store.get('sleep')?.never || [];
-    try { return never.includes(new URL(tab.url).host); } catch { return false; }
+    return never.includes(fullHost(tab.url));
   }
 
   // Asleep tabs can't make sound, aren't on screen, and aren't something you asked to keep awake.
@@ -377,6 +376,22 @@ class Tabs {
     if (this.split && (this.split.a === id || this.split.b === id)) this.split = null;
   }
 
+  // Take a tab off the strip. If it was on screen, its neighbour shows instead (or, in split view, its
+  // partner stays on its own).
+  takeOff(tab) {
+    const vis = this.visible;
+    const i = vis.indexOf(tab);
+    const wasShown = this.shownTabs.includes(tab);
+    this.dropFromSplit(tab.id);
+    this.tabs.splice(this.tabs.indexOf(tab), 1);
+    if (this.activeId === tab.id) {
+      this.activeId = null;
+      const neighbour = vis[i + 1] || vis[i - 1];
+      if (neighbour) this.activate(neighbour.id);
+      else this.show([]);
+    } else if (wasShown) this.activate(this.activeId);
+  }
+
   // Closing a window's very last tab closes the window (like Chrome). keepWindow: leave a new tab
   // instead (Mochi eating your last tab shouldn't make the window vanish).
   close(id, { keepWindow = false } = {}) {
@@ -400,15 +415,7 @@ class Tabs {
       if (this.closed.length > MAX_CLOSED) this.closed.shift();
       if (this.batch) this.batch.n++;
     }
-    const wasShown = this.shownTabs.includes(tab);
-    this.dropFromSplit(id);
-    this.tabs.splice(this.tabs.indexOf(tab), 1);
-    if (this.activeId === id) {
-      this.activeId = null;
-      const neighbour = vis[vi + 1] || vis[vi - 1];
-      if (neighbour) this.activate(neighbour.id);
-      else this.show([]);
-    } else if (wasShown) this.activate(this.activeId); // its split partner stays, on its own
+    this.takeOff(tab);
     tab.view?.webContents.close();
     if (!this.visible.length) this.create(NEWTAB);
     else this.emit();
@@ -477,17 +484,7 @@ class Tabs {
   detach(id, { allowLast = false } = {}) {
     const tab = this.get(id);
     if (!tab || (this.tabs.length < 2 && !allowLast)) return null;
-    const vis = this.visible;
-    const vi = vis.indexOf(tab);
-    const wasShown = this.shownTabs.includes(tab);
-    this.dropFromSplit(id);
-    this.tabs.splice(this.tabs.indexOf(tab), 1);
-    if (this.activeId === id) {
-      this.activeId = null;
-      const neighbour = vis[vi + 1] || vis[vi - 1];
-      if (neighbour) this.activate(neighbour.id);
-      else this.show([]);
-    } else if (wasShown) this.activate(this.activeId);
+    this.takeOff(tab);
     if (this.shownTabs.includes(tab)) this.show(this.shownTabs.filter((t) => t !== tab));
     tab.view?.webContents.stopFindInPage('clearSelection');
     if (!this.tabs.length) this.emit(); // empty: the window is about to close
@@ -588,9 +585,8 @@ class Tabs {
 
   // ---------------- Zoom (remembered per site) ----------------
   static LEVELS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
-  hostOf(url) { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.host : null; } catch { return null; } }
   applyZoom(tab, url) {
-    const host = this.hostOf(url);
+    const host = fullHost(url);
     tab.view.webContents.setZoomFactor(host ? this.zoom.get(host) : 1);
   }
   // dir: +1 zoom in, -1 zoom out, 0 reset to 100%.
@@ -603,9 +599,9 @@ class Tabs {
     if (next) this.setZoom(tab, next);
   }
   setZoom(tab, factor) {
-    const host = this.hostOf(tab.url);
+    const host = fullHost(tab.url);
     // Same-site tabs follow along, like Chrome.
-    for (const t of this.tabs) if (t.view && (t === tab || (host && this.hostOf(t.url) === host))) t.view.webContents.setZoomFactor(factor);
+    for (const t of this.tabs) if (t.view && (t === tab || (host && fullHost(t.url) === host))) t.view.webContents.setZoomFactor(factor);
     if (host) this.zoom.set(host, factor);
     this.emit();
   }
@@ -630,9 +626,8 @@ class Tabs {
     const v = Math.max(0, Math.min(200, Math.round(Number(volume) / 5) * 5 || 0));
     t.volume = v;
     if (remember !== undefined) {
-      let host = '';
-      try { host = new URL(t.url).host; } catch { /* not a website */ }
-      if (host && /^https?:/.test(t.url)) {
+      const host = fullHost(t.url);
+      if (host) {
         const all = { ...(this.store.get('volumes') || {}) };
         if (remember) all[host] = v; else delete all[host];
         this.store.set('volumes', all);
@@ -853,4 +848,4 @@ function cleanName(name) {
   return String(name || '').replace(/\s+/g, ' ').trim().slice(0, 24);
 }
 
-module.exports = { Tabs };
+module.exports = { Tabs, readerOriginal };

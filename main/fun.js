@@ -1,13 +1,12 @@
 // Mochi's fun side: carrots (earned, never lost) and the outfits they buy; Mochi Hop's best score;
 // and bedtime / night mode. Kept in the settings file.
-const OUTFITS = require('../shared/mochi').OUTFITS;
+const { OUTFITS } = require('../shared/mochi');
+const { dayKey } = require('../shared/util');
 
 // What earns carrots.
 const EARN = { eye: 1, focus: 3, dayWithin: 2 };
 const HOP_CARROTS_PER_DAY = 5;
 const NIGHT_SEED = '#C8762B'; // warm amber, dark mode
-
-const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
 class Fun {
   /** h: { store, say(text, opts) } */
@@ -84,4 +83,4 @@ function sinceBedtime(bedtime, now) {
   return Math.floor((now - night.getTime()) / 60000);
 }
 
-module.exports = { Fun, OUTFITS, NIGHT_SEED, nightOf, sinceBedtime, dayKey };
+module.exports = { Fun, NIGHT_SEED, nightOf, sinceBedtime };

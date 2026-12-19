@@ -1,5 +1,5 @@
 // Draws Burrow's app icon — Mochi's pixel face on a Signal-red square — from Mochi's own sprite, and
-// writes build/icon.ico (16–256 px, for Windows and the installer) and build/icon.png / ui/icon.png.
+// writes build/icon.ico (16–256 px, for Windows and the installer) and ui/icon.png (the window's icon).
 // Every size is an exact multiple of the 16-pixel design, so it stays crisp.   Run: node scripts/make-icon.js
 const fs = require('fs');
 const path = require('path');
@@ -25,19 +25,10 @@ function design() {
   return g;
 }
 
-function crc32(buf) {
-  let c, crc = 0xFFFFFFFF;
-  for (let n = 0; n < buf.length; n++) {
-    c = (crc ^ buf[n]) & 0xFF;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
-    crc = (crc >>> 8) ^ c;
-  }
-  return (crc ^ 0xFFFFFFFF) >>> 0;
-}
 function chunk(type, data) {
   const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
   const td = Buffer.concat([Buffer.from(type), data]);
-  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td));
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(td));
   return Buffer.concat([len, td, crc]);
 }
 function png(grid, size) {
@@ -76,6 +67,5 @@ const sizes = [16, 32, 48, 64, 128, 256];
 const images = sizes.map((size) => ({ size, data: png(grid, size) }));
 fs.mkdirSync(path.join(ROOT, 'build'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'build', 'icon.ico'), ico(images));
-fs.writeFileSync(path.join(ROOT, 'build', 'icon.png'), images[images.length - 1].data);
 fs.writeFileSync(path.join(ROOT, 'ui', 'icon.png'), images[images.length - 1].data);
 console.log('icon written:', sizes.join(', '), 'px');

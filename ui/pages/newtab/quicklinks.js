@@ -10,8 +10,6 @@ let formScope = 'all';
 
 const linksBox = $('links');
 const form = $('linkForm');
-const pad2 = (n) => String(n).padStart(2, '0');
-const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return u; } };
 
 // The links this new tab shows, with their position in the full list.
 const visible = () => allLinks.map((l, i) => ({ l, i })).filter(({ l }) => !l.ws || l.ws === workspace?.id);
@@ -25,14 +23,14 @@ function renderQuickLinks(next, ws) {
   $('linksEdit').setAttribute('aria-pressed', String(editing));
   if (!editing) {
     linksBox.innerHTML = vis.length
-      ? vis.map(({ l }, n) => `<a href="${esc(l.url)}" title="${esc(l.url)}"><span class="pixel n">${pad2(n + 1)}</span>${esc(l.name)} <span class="arrow">&nearr;</span></a>`).join('')
+      ? vis.map(({ l }, n) => `<a href="${esc(l.url)}" title="${esc(l.url)}"><span class="pixel n">${pad(n + 1)}</span>${esc(l.name)} <span class="arrow">&nearr;</span></a>`).join('')
       : '<span class="links-empty">No quick links. Press Edit to add some.</span>';
     return;
   }
   linksBox.innerHTML = vis.map(({ l, i }, n) => `
     <div class="ql" draggable="true" data-i="${i}" title="Drag to reorder">
-      <span class="pixel n">${pad2(n + 1)}</span>
-      <button class="ql-name" data-edit="${i}" title="Edit ${esc(l.name)}">${esc(l.name)}<span class="ql-host">${esc(hostOf(l.url))}</span></button>
+      <span class="pixel n">${pad(n + 1)}</span>
+      <button class="ql-name" data-edit="${i}" title="Edit ${esc(l.name)}">${esc(l.name)}<span class="ql-host">${esc(siteHost(l.url))}</span></button>
       ${l.ws ? `<span class="pixel ql-scope" title="Only shows in this workspace">ONLY ${esc((workspace?.name || '').toUpperCase())}</span>` : ''}
       <button class="ql-x" data-rm="${i}" aria-label="Remove ${esc(l.name)}">&times;</button>
     </div>`).join('') +
@@ -113,7 +111,7 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   const url = normaliseUrl($('lfUrl').value);
   if (!url) { $('lfError').textContent = 'Enter a web address, like moodle.college.edu'; $('lfUrl').focus(); return; }
-  const link = { name: $('lfName').value.trim() || hostOf(url), url };
+  const link = { name: $('lfName').value.trim() || siteHost(url), url };
   if (formScope === 'ws' && workspace) link.ws = workspace.id;
   if (formIndex === -1) allLinks.push(link);
   else allLinks[formIndex] = link;

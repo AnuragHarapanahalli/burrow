@@ -2,7 +2,6 @@
 // view can be exactly as big as the toasts (the page around them stays clickable).
 const T = window.burrowToast;
 const stack = document.getElementById('stack');
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const shown = new Map(); // id → element (so existing toasts don't re-animate)
 
 // (Measured straight away, not in requestAnimationFrame: a view that is still 0×0 never paints a frame.)

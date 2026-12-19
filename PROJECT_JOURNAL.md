@@ -527,6 +527,14 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - Your first `npm run release` created **two** v0.2.0 releases: electron-builder uploads the installer and the portable copy at the same time, and when no release exists yet both uploads create one. `latest.yml` (needed for auto-update) didn't arrive.
 - Fix: `npm run release` now runs `scripts/release.js`, which creates the one release first (or stops if there are duplicates), then builds and uploads into it, and finally checks that all four files are there (installer, blockmap, portable, latest.yml).
 
+**2026-12-19 — Code cleanup from an audit (no visible changes)**
+- New `shared/util.js`: one copy of the small helpers that were repeated across the app (`esc`, `pad`, `siteHost`, `fullHost`, `dayKey`). The main process requires it; the interface and Burrow's pages load it first, as globals.
+- One guard for messages from Burrow's own pages (`burrowPage` in main.js); one `takeOff` for closing a tab or pulling it out; dead code and unused exports removed; imports at the top of each file.
+- Interface scripts no longer replace each other's functions (`sendLayout`, `openPanel`, `palActions`, `hideOverlay`); they call the next one directly.
+- "Report a bug" is a native `<dialog>`. `build/icon.png` is gone; `ui/icon.png` (which ships with the app) is the only copy.
+- Left as they were, on purpose: the `__loaded` markers (they catch a script that silently didn't load), the gate's once-a-second check (it notices a focus session ended early), the clock and nap timers, the accent colour loop, `memoryStore()`, and the two "looks like an address" checks (search suggestions will rework those).
+- Caught by the self-test: the bookmarks bar borrowed a helper from panel.js that the audit hadn't listed. Mochi's menu now highlights and describes on hover even when another window has the keyboard.
+
 **2026-12-19 — Tab strip menu, New window, Mochi's hints (v0.3.2)**
 - **Move to window → New window** did nothing when the tab was the window's only one (Burrow refused silently). Now the tab moves to the new window and the old window stays with a new tab.
 - **Right-clicking the empty tab strip** showed Windows' title-bar menu (Restore, Move, Size…), because Windows treats that area as the title bar. Burrow now shows its own menu there, including minimise / maximise / close. Windows' menu is still there with Alt+Space.

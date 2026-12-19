@@ -41,9 +41,8 @@ $('serif').onclick = () => { serif = !serif; applyType(); };
 applyType();
 
 // ---------- Load the article ----------
-const host = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
 $('original').href = original || '#';
-$('site').textContent = host(original);
+$('site').textContent = siteHost(original);
 
 function showMissing() {
   $('article').innerHTML = '';

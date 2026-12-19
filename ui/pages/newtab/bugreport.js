@@ -1,35 +1,20 @@
 // "Report a bug" form on the new tab. Submitting opens GitHub's New issue page, already
 // filled in, in a new tab; the reporter checks it and presses Submit there.
-const bugScrim = $('bugScrim');
-let bugOpener = null;
+// A native <dialog>: the browser keeps Tab inside it, gives focus back afterwards, and closes it on Esc
+// or a click outside (closedby="any").
+const bugDialog = $('bugDialog');
 
 function openBugForm() {
-  bugOpener = document.activeElement;
-  bugScrim.hidden = false;
   $('bugError').textContent = '';
-  $('bugTitle').focus();
+  bugDialog.showModal();
 }
-function closeBugForm() {
-  bugScrim.hidden = true;
-  if (location.hash === '#report-bug') history.replaceState(null, '', location.pathname);
-  bugOpener?.focus?.();
-}
-
 $('bugBtn').addEventListener('click', openBugForm);
-$('bugClose').addEventListener('click', closeBugForm);
-$('bugCancel').addEventListener('click', closeBugForm);
-bugScrim.addEventListener('mousedown', (e) => { if (e.target === bugScrim) closeBugForm(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !bugScrim.hidden) closeBugForm(); });
-$('bugTitle').addEventListener('input', () => { $('bugError').textContent = ''; });
-
-// Keep Tab key focus inside the form while it's open.
-bugScrim.addEventListener('keydown', (e) => {
-  if (e.key !== 'Tab') return;
-  const items = [...bugScrim.querySelectorAll('input, textarea, button')];
-  const first = items[0], last = items[items.length - 1];
-  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+$('bugClose').addEventListener('click', () => bugDialog.close());
+$('bugCancel').addEventListener('click', () => bugDialog.close());
+bugDialog.addEventListener('close', () => {
+  if (location.hash === '#report-bug') history.replaceState(null, '', location.pathname);
 });
+$('bugTitle').addEventListener('input', () => { $('bugError').textContent = ''; });
 
 $('bugForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -39,7 +24,7 @@ $('bugForm').addEventListener('submit', (e) => {
     title, what: $('bugWhat').value, steps: $('bugSteps').value, includeSystem: $('bugSystem').checked,
   });
   $('bugForm').reset();
-  closeBugForm();
+  bugDialog.close();
   pose = 'happy'; drawMochi();
   say('Thanks for helping squash bugs!', 3500, true);
   setTimeout(() => { pose = 'idle'; drawMochi(); }, 1500);

@@ -21,7 +21,6 @@ const CHROMIUM = [
   { key: 'operagx', name: 'Opera GX', base: 'roaming', dir: ['Opera Software', 'Opera GX Stable'], single: true },
 ];
 
-const exists = (p) => { try { fs.accessSync(p); return true; } catch { return false; } };
 const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
 const isWeb = (u) => /^https?:\/\//i.test(u || '');
 
@@ -31,7 +30,7 @@ function openCopy(file) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'burrow-import-'));
   const copy = path.join(tmp, 'db.sqlite');
   fs.copyFileSync(file, copy);
-  for (const ext of ['-wal', '-journal']) if (exists(file + ext)) { try { fs.copyFileSync(file + ext, copy + ext); } catch { /* optional */ } }
+  for (const ext of ['-wal', '-journal']) if (fs.existsSync(file + ext)) { try { fs.copyFileSync(file + ext, copy + ext); } catch { /* optional */ } }
   const db = new DatabaseSync(copy, { readOnly: true });
   return { db, done: () => { try { db.close(); } catch { /* closed */ } fs.rmSync(tmp, { recursive: true, force: true }); } };
 }
@@ -48,7 +47,7 @@ class Importer {
     const list = [];
     for (const b of CHROMIUM) {
       const root = path.join(b.base === 'local' ? this.local : this.roaming, ...b.dir);
-      if (!exists(root)) continue;
+      if (!fs.existsSync(root)) continue;
       const profiles = [];
       if (b.single) profiles.push({ dir: root, name: '' });
       else {
@@ -58,8 +57,8 @@ class Importer {
         for (const d of dirs) profiles.push({ dir: path.join(root, d), name: info[d]?.name || d });
       }
       for (const p of profiles) {
-        const bookmarks = exists(path.join(p.dir, 'Bookmarks'));
-        const history = exists(path.join(p.dir, 'History'));
+        const bookmarks = fs.existsSync(path.join(p.dir, 'Bookmarks'));
+        const history = fs.existsSync(path.join(p.dir, 'History'));
         if (!bookmarks && !history) continue;
         list.push({
           id: `${b.key}:${path.basename(p.dir)}`, browser: b.name, profile: p.name, kind: 'chromium', dir: p.dir,
@@ -70,12 +69,12 @@ class Importer {
     }
     // Firefox: profiles.ini lists the profiles.
     const ffRoot = path.join(this.roaming, 'Mozilla', 'Firefox');
-    const ini = exists(path.join(ffRoot, 'profiles.ini')) ? fs.readFileSync(path.join(ffRoot, 'profiles.ini'), 'utf8') : '';
+    const ini = fs.existsSync(path.join(ffRoot, 'profiles.ini')) ? fs.readFileSync(path.join(ffRoot, 'profiles.ini'), 'utf8') : '';
     const sections = ini.split(/^\[/m).slice(1).map((sec) => Object.fromEntries(sec.split(/\r?\n/).slice(1).map((l) => l.split('=')).filter((kv) => kv.length >= 2).map(([k, ...v]) => [k.trim(), v.join('=').trim()])));
     const ffProfiles = sections.filter((s) => s.Path);
     for (const s of ffProfiles) {
       const dir = s.IsRelative === '0' ? s.Path : path.join(ffRoot, ...s.Path.split('/'));
-      if (!exists(path.join(dir, 'places.sqlite'))) continue;
+      if (!fs.existsSync(path.join(dir, 'places.sqlite'))) continue;
       list.push({
         id: `firefox:${path.basename(dir)}`, browser: 'Firefox', profile: s.Name || '', kind: 'firefox', dir,
         label: ffProfiles.length > 1 && s.Name ? `Firefox · ${s.Name}` : 'Firefox', bookmarks: true, history: true,

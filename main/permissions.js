@@ -94,4 +94,4 @@ class Permissions {
   }
 }
 
-module.exports = { Permissions, SAFE, LABEL };
+module.exports = { Permissions };

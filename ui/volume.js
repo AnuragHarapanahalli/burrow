@@ -11,8 +11,7 @@ function voRender(t, note) {
   $('volPct').textContent = t.muted ? 'MUTED' : `${v}%`;
   $('volMute').classList.toggle('muted', !!t.muted);
   $('volMute').setAttribute('aria-label', t.muted ? 'Unmute this tab' : 'Mute this tab');
-  let host = '';
-  try { host = /^https?:/.test(t.rawUrl || '') ? new URL(t.rawUrl).host.replace(/^www\./, '') : ''; } catch { host = ''; }
+  const host = siteHost(t.rawUrl);
   $('volSite').textContent = host || 'this site';
   $('volRemember').disabled = !host;
   $('volRemember').checked = !!t.volumeRemembered;

@@ -1,7 +1,6 @@
 // No internet, or a site that can't be reached: Burrow's own page, with Mochi Hop — a tiny game.
 // When the connection comes back, the page returns to the site by itself (unless you're mid-game).
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = window.burrowPage;
 const q = new URLSearchParams(location.search);
 const playOnly = q.get('play') === '1';

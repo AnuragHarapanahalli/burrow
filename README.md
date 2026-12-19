@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="build/icon.png" width="96" height="96" alt="Burrow's icon: Mochi, a pixel bunny, on a red square">
+  <img src="ui/icon.png" width="96" height="96" alt="Burrow's icon: Mochi, a pixel bunny, on a red square">
 </p>
 
 <h1 align="center">Burrow</h1>

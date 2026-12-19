@@ -28,18 +28,21 @@ function palScore(q, text) {
 }
 
 // ---------- Actions ----------
+const palAction = (label, run, key = '', words = '') => ({ kind: 'action', label, run, key, words });
+let palSignIn = {}; // the Google sign-in methods, by name (from main/signin.js)
+B.signInMethod().then((r) => { palSignIn = r?.names || {}; });
 function palActions() {
   const t = activeTab();
   const p = UI.theme?.prefs;
   const priv = !!UI.state.isPrivate;
-  const A = (label, run, key = '', words = '') => ({ kind: 'action', label, run, key, words });
+  const A = palAction;
   const list = [
     A('New tab', () => B.tabs.create(), 'CTRL T'),
     A('New window', () => B.openWindow(), 'CTRL N'),
     A('New private window', () => B.openPrivate(), 'CTRL SHIFT N', 'incognito'),
     A('Reopen closed tab', () => B.tabs.reopen(), 'CTRL SHIFT T', 'undo restore'),
     // If Google says "Couldn't sign you in", try another way of signing in (see main/signin.js).
-    ...[['chrome', 'Chrome pieces (default)'], ['both', 'Chrome pieces + Electron identity'], ['electron', 'Electron identity']].map(([m, name]) =>
+    ...Object.entries(palSignIn).map(([m, name]) =>
       A(`Google sign-in method: ${name}`, async () => { await B.signInMethod(m); toast(`Google sign-in method: ${name}. Try signing in again.`); }, '', 'google login account sign in signin gmail youtube method')),
     A('Find in page', () => openFind(), 'CTRL F', 'search text'),
     A('Zoom in', () => B.zoom(1), 'CTRL +', 'bigger larger'),
@@ -75,20 +78,12 @@ function palActions() {
   (p?.aiProviders || []).forEach((ai) => {
     if (ai.id !== p.aiProvider) list.push(A(`Use ${ai.name} for Ask AI`, () => B.setPrefs({ aiProvider: ai.id }), '', 'assistant ai chat'));
   });
-  return list;
+  return [...list, ...panesActions()]; // split view, reader, focus, notes… (panes.js)
 }
 
 // ---------- Building the list ----------
 // On a new tab, results open right here; otherwise in a new tab so you don't lose your page.
 const palHere = () => !activeTab()?.url;
-
-function palTyped(q) {
-  if (!q) return [];
-  if (looksLikeUrl(q)) return [{ kind: 'go', text: q }];
-  const search = { kind: 'search', text: q };
-  const ask = { kind: 'ask', text: q };
-  return askFirst(q) ? [ask, search] : [search, ask];
-}
 
 function palBuild(q, library = []) {
   if (!q) {
@@ -109,7 +104,7 @@ function palBuild(q, library = []) {
   const matches = scored.slice(0, 8);
   const seen = new Set(palTabs.map((t) => t.url));
   const lib = library.filter((l) => !seen.has(l.url)).slice(0, 5);
-  const typed = palTyped(q);
+  const typed = typedRows(q);
   // Questions put Ask AI on top; otherwise the best matches come first.
   if (typed[0]?.kind === 'ask' || !matches.length) return [...typed, ...matches, ...lib];
   return [...matches, ...typed, ...lib];

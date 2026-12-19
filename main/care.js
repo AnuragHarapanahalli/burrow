@@ -3,6 +3,7 @@
 // active; 5 minutes away resets it.
 const { powerMonitor } = require('electron');
 const { nightOf, sinceBedtime } = require('./fun');
+const { dayKey, siteHost } = require('../shared/util');
 
 const STRETCH_MIN = 90;          // a stretch nudge after this much screen time in one go
 const AWAY_RESET_SEC = 300;      // away this long → the break timers start over
@@ -10,10 +11,8 @@ const FORGOTTEN_DAYS = 3;        // tabs not looked at for this long count as fo
 const FORGOTTEN_MIN_COUNT = 5;   // …and only worth mentioning when there are this many
 const TIDY_EVERY_SEC = 300;      // how often to look for duplicates / forgotten tabs
 
-const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 // Same page, ignoring #fragments.
 const pageKey = (url) => { try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) return null; u.hash = ''; return u.href; } catch { return null; } };
-const siteName = (url) => { try { return new URL(url).host.replace(/^www\./, ''); } catch { return url; } };
 
 class Care {
   /**
@@ -94,7 +93,7 @@ class Care {
       // Keep the copy on screen; otherwise the one you looked at most recently.
       const keep = list.find((t) => w.tabs.shownTabs.includes(t)) || list.reduce((a, b) => ((b.lastActive || 0) > (a.lastActive || 0) ? b : a));
       dupes.push(...list.filter((t) => t !== keep && !w.tabs.shownTabs.includes(t)));
-      if (list.length > most) { most = list.length; dupeName = siteName(list[0].url); }
+      if (list.length > most) { most = list.length; dupeName = siteHost(list[0].url); }
     }
     const old = w.tabs.tabs.filter((t) => !w.tabs.shownTabs.includes(t) && !t.keepAwake && !t.playing && !dupes.includes(t)
       && !t.url.startsWith('burrow://') && now - (t.lastActive || now) >= FORGOTTEN_DAYS * 864e5);
@@ -147,4 +146,4 @@ class Care {
   }
 }
 
-module.exports = { Care, pageKey };
+module.exports = { Care };

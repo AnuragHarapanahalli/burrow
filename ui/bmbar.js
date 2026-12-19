@@ -4,13 +4,12 @@ const bmbar = $('bmbar');
 const bmItems = $('bmItems');
 let barMarks = [];
 
-// (host() comes from panel.js)
-const shortTitle = (b) => (b.title && b.title !== b.url ? b.title : host(b.url));
+const shortTitle = (b) => (b.title && b.title !== b.url ? b.title : siteHost(b.url));
 
 function bmIcon(b) {
   return /^https?:/i.test(b.favicon || '')
     ? `<img src="${esc(b.favicon)}" alt="">`
-    : `<span class="bm-dot pixel" aria-hidden="true">${esc(host(b.url).charAt(0).toUpperCase())}</span>`;
+    : `<span class="bm-dot pixel" aria-hidden="true">${esc(siteHost(b.url).charAt(0).toUpperCase())}</span>`;
 }
 
 function renderBookmarksBar() {

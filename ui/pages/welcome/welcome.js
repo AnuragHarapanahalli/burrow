@@ -1,7 +1,5 @@
 // Mochi's welcome tour: look, search engine, AI sign-in, shortcuts.
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pad = (n) => String(n).padStart(2, '0');
 
 const STEPS = ['Hello', 'Bring', 'Look', 'Search', 'AI', 'Mochi', 'Keys', 'Go'];
 const SAY = [

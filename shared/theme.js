@@ -17,9 +17,7 @@
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
   function hexToHsl(hex) {
-    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
-    if (!m) return hexToHsl(DEFAULT_SEED);
-    const n = parseInt(m[1], 16);
+    const n = parseInt(normaliseHex(hex).slice(1), 16);
     const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b);
     let h = 0, s = 0;
@@ -183,7 +181,7 @@
     el.style.colorScheme = tokens.dark ? 'dark' : 'light';
   }
 
-  const api = { PRESETS, DEFAULT_SEED, build, apply, contrast, normaliseHex };
+  const api = { PRESETS, build, apply, contrast, normaliseHex };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BurrowTheme = api;
 })(typeof window !== 'undefined' ? window : globalThis);

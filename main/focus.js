@@ -3,7 +3,7 @@
 // its window is focused, and you've been active in the last minute.
 const { powerMonitor } = require('electron');
 const { Store } = require('./store');
-const { hostOf } = require('./stats');
+const { dayKey, fullHost, siteHost } = require('../shared/util');
 
 const SUGGESTED = ['youtube.com', 'instagram.com', 'x.com', 'reddit.com', 'tiktok.com', 'facebook.com'];
 const BUDGETS = [15, 30, 45, 60, 90];          // minutes a day you can pick
@@ -13,10 +13,6 @@ const UNLOCK_WAITS = [10, 30, 60];               // seconds of breathing, growin
 const IDLE_SECONDS = 60;                         // away from the keyboard this long → stop counting
 const FOCUS_MIN = 25, BREAK_MIN = 5;
 
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 const pretty = (site) => ({ 'youtube.com': 'YouTube', 'instagram.com': 'Instagram', 'x.com': 'X', 'twitter.com': 'X', 'reddit.com': 'Reddit', 'tiktok.com': 'TikTok', 'facebook.com': 'Facebook' }[site] || site);
 
 // When to warn, by daily budget (seconds left).
@@ -55,7 +51,7 @@ class Focus {
 
   // A new day: budgets reset, and the streak grows if yesterday stayed within every limit.
   rollover() {
-    const t = today();
+    const t = dayKey();
     if (this.day === t) return;
     if (this.day) {
       const gap = Math.max(1, Math.round((new Date(t) - new Date(this.day)) / 864e5));
@@ -70,8 +66,8 @@ class Focus {
 
   // ---------- Which limit applies to an address ----------
   siteOf(url) {
-    let host;
-    try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) return null; host = u.host.toLowerCase(); } catch { return null; }
+    const host = fullHost(url);
+    if (!host) return null;
     for (const site of Object.keys(this.limits)) if (host === site || host.endsWith('.' + site)) return site;
     return null;
   }
@@ -132,7 +128,7 @@ class Focus {
         for (const t of w.tabs.shownTabs) {
           const site = this.siteOf(t.url);
           if (site && !counted.has(site)) counted.add(site);
-          const host = !w.isPrivate && hostOf(t.url);
+          const host = !w.isPrivate && siteHost(t.url);
           if (host) seen.set(host, !!site || !!seen.get(host));
         }
       }
@@ -258,4 +254,4 @@ class Focus {
   flush() { this.save(); this.store.flush(); }
 }
 
-module.exports = { Focus, pretty, BUDGETS, SUGGESTED };
+module.exports = { Focus, pretty };

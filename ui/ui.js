@@ -1,8 +1,6 @@
 // Burrow chrome core: tabs (top strip or sidebar), toolbar, layout, strip Mochi.
 // overlay.js (menus, suggestions), panel.js (library + settings) and bmbar.js build on these helpers.
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pad = (n) => String(n).padStart(2, '0');
 const B = window.burrow;
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -37,6 +35,8 @@ function sendLayout() {
   panel.style.top = top + 'px';
   sidebar.style.top = top + 'px';
   B.setLayout(top, panel.hidden ? 0 : panel.offsetWidth, sidebar.hidden ? 0 : sidebar.offsetWidth);
+  window.renderSplit?.(); // the split divider and the AI panel follow (panes.js, which loads later)
+  window.renderAIPanel?.();
 }
 new ResizeObserver(sendLayout).observe(chrome);
 
@@ -89,15 +89,13 @@ function updateTab(el, t, i) {
 
 // The tab's hover tooltip: the full title, the site, and what it's doing (playing, muted, asleep…).
 function tabTooltip(t, i) {
-  let host = '';
-  try { const u = new URL(t.url); host = /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, '') : ''; } catch { /* burrow:// page */ }
   const state = [
     t.loading && !t.asleep ? 'Loading…' : '',
     t.audible && !t.muted ? 'Playing sound' : '', t.muted ? 'Muted' : '',
     t.asleep ? 'Asleep — click to wake' : '', t.keepAwake ? 'Kept awake' : '',
     t.insecure ? 'Not secure' : '',
   ].filter(Boolean).join(' · ');
-  return [t.title, host, state, i < 8 ? `Ctrl+${i + 1}` : ''].filter(Boolean).join('\n');
+  return [t.title, siteHost(t.url), state, i < 8 ? `Ctrl+${i + 1}` : ''].filter(Boolean).join('\n');
 }
 
 function renderTabs() {
@@ -310,10 +308,6 @@ async function toast(text, { kind = 'info', action = null, onAction = null, ms =
 window.toast = toast;
 B.onToastAction((id) => { const fn = toastActions.get(id); toastActions.delete(id); fn?.(); });
 
-// Older calls: important messages (downloads, "couldn't find an article", …).
-function stripMochi(text, ms = 5000, pose = 'happy') {
-  return mochiSay(text, { essential: true, ms, pose, opens: UI.stripClickOpens || null });
-}
 $('stripMochi').addEventListener('click', () => {
   $('stripMochi').hidden = true;
   if (UI.stripClickOpens === 'report') B.openReport();

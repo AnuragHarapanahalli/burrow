@@ -40,15 +40,11 @@ function cmOpen(items, x, y, onPick, onClose) {
 }
 window.cmOpen = cmOpen;
 
-// Closing: tell whoever opened it (a page menu gives focus back to the page).
-const cmHideOverlay = hideOverlay;
-hideOverlay = function () {
-  const wasOpen = openFloater === 'ctx';
-  cmHideOverlay();
-  if (wasOpen && !cmPicked) cmOnClose?.();
-  if (wasOpen) cmOnClose = null;
-};
-window.hideOverlay = hideOverlay;
+// Closed (hideOverlay calls this): tell whoever opened it (a page menu gives focus back to the page).
+function cmClosed() {
+  if (!cmPicked) cmOnClose?.();
+  cmOnClose = null;
+}
 
 function cmChoose(btn) {
   if (!btn || btn.disabled) return;

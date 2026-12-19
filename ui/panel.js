@@ -1,13 +1,12 @@
 // Side panel: Bookmarks, History, Downloads, Settings.
 let section = 'bookmarks';
-let lastLibrary = 'bookmarks';
 let downloadsList = [];
 
 function openPanel(name = section) {
+  if (aiState.open) B.ai.panel(false); // one right-side panel at a time (the AI panel is in panes.js)
   setTimeout(() => window.syncSettingsBtn?.(), 0);
   hideOverlay();
   section = name;
-  if (name !== 'settings') lastLibrary = name;
   const wasHidden = panel.hidden;
   panel.hidden = false;
   if (wasHidden) bump(panel, 'slide-in');
@@ -16,6 +15,7 @@ function openPanel(name = section) {
   sendLayout();
   renderSection();
   if (name === 'downloads') $('dlBtn').classList.remove('fresh');
+  if (name === 'notes') ntLoad(); // (panes.js)
   const search = { bookmarks: 'bmSearch', history: 'histSearch' }[name];
   if (search) $(search).focus();
 }
@@ -45,7 +45,6 @@ function renderSection() {
 }
 B.library.onChange((what) => { if (what === section) renderSection(); });
 
-const host = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return u; } };
 // Clicking a link opens it here; Ctrl+click or middle-click opens a new tab.
 function openFromList(e, url) { B.library.open(url, e.ctrlKey || e.metaKey || e.button === 1); }
 
@@ -55,7 +54,7 @@ async function renderBookmarks() {
   $('bmList').innerHTML = items.length
     ? items.map((b) => `<div class="item" data-url="${esc(b.url)}" title="${esc(b.url)}">
         <span class="meta pixel">&#9733;</span>
-        <div class="main"><div>${esc(b.title || b.url)}</div><div class="sub">${b.folder ? `<span class="folder">${esc(b.folder)}</span> \u00b7 ` : ''}${esc(host(b.url))}</div></div>
+        <div class="main"><div>${esc(b.title || b.url)}</div><div class="sub">${b.folder ? `<span class="folder">${esc(b.folder)}</span> \u00b7 ` : ''}${esc(siteHost(b.url))}</div></div>
         <button class="x" data-rm="${b.id}" aria-label="Remove bookmark">&times;</button></div>`).join('')
     : `<div class="empty">${$('bmSearch').value ? 'No bookmarks match that.' : 'No bookmarks yet. Press Ctrl+D or the star in the address bar on any page.'}</div>`;
 }
@@ -87,7 +86,7 @@ async function renderHistory() {
       const d = new Date(h.last);
       return `${group}<div class="item" data-url="${esc(h.url)}" title="${esc(h.url)}">
         <span class="meta pixel">${pad(d.getHours())}:${pad(d.getMinutes())}</span>
-        <div class="main"><div>${esc(h.title || h.url)}</div><div class="sub">${esc(host(h.url))}</div></div>
+        <div class="main"><div>${esc(h.title || h.url)}</div><div class="sub">${esc(siteHost(h.url))}</div></div>
         <button class="x" data-rm="${esc(h.url)}" aria-label="Remove from history">&times;</button></div>`;
     }).join('')
     : `<div class="empty">${$('histSearch').value ? 'Nothing in your history matches that.' : 'Pages you visit will show up here.'}</div>`;
@@ -128,7 +127,7 @@ function renderDownloads() {
       const pct = d.total ? Math.round((d.received / d.total) * 100) : 0;
       let status, actions = '';
       if (d.held) {
-        status = `<span class="dl-warn">A program from ${esc(host(d.url))}. Keep it only if you trust this site.</span>`;
+        status = `<span class="dl-warn">A program from ${esc(siteHost(d.url))}. Keep it only if you trust this site.</span>`;
         actions = `<button class="text-btn" data-act="keep" data-id="${d.id}">Keep</button>
           <button class="text-btn" data-act="discard" data-id="${d.id}">Discard</button>`;
       } else if (d.state === 'progressing' || d.state === 'paused') {
@@ -136,7 +135,7 @@ function renderDownloads() {
         actions = `<button class="text-btn" data-act="pause" data-id="${d.id}">${d.state === 'paused' ? 'Resume' : 'Pause'}</button>
           <button class="text-btn" data-act="cancel" data-id="${d.id}">Cancel</button>`;
       } else if (d.state === 'completed') {
-        status = d.exists ? `${size(d.total || d.received)} &middot; ${esc(host(d.url))}` : 'File moved or deleted';
+        status = d.exists ? `${size(d.total || d.received)} &middot; ${esc(siteHost(d.url))}` : 'File moved or deleted';
         if (d.exists) actions = `<button class="text-btn" data-act="open" data-id="${d.id}">Open</button>
           <button class="text-btn" data-act="show" data-id="${d.id}">Show in folder</button>`;
       } else status = d.state === 'cancelled' ? 'Cancelled' : d.state === 'discarded' ? 'Discarded' : 'Failed';

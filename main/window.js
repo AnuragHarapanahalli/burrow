@@ -1,12 +1,15 @@
 // One Burrow window: its frame, its interface (UI view), its tabs, and its keyboard shortcuts.
 // The main window saves its tabs; a private window uses a throwaway in-memory session.
 const path = require('path');
-const { BaseWindow, WebContentsView, screen, session: Session } = require('electron');
-const { Tabs } = require('./tabs');
+const { app, BaseWindow, WebContentsView, clipboard, screen, session: Session } = require('electron');
+const { Tabs, readerOriginal } = require('./tabs');
 const { Downloads } = require('./downloads');
 const { Toasts } = require('./toasts');
 const { NEWTAB } = require('./url');
+const CtxMenu = require('./ctxmenu');
+const SignIn = require('./signin');
 const AI = require('../shared/ai');
+const { fullHost } = require('../shared/util');
 
 const ROOT = path.join(__dirname, '..');
 const TITLEBAR_HEIGHT = 40; // the tab strip's height (34 in Compact density; see stripHeight())
@@ -120,7 +123,6 @@ class BurrowWindow {
     this.tabs.onSignInRejected = (tab, url) => {
       if (tab.rejectedShown === url) return;
       tab.rejectedShown = url;
-      const SignIn = require('./signin');
       const next = SignIn.nextMethod();
       this.toasts.show({
         text: `Google refused the sign-in (method: ${SignIn.METHOD_NAMES[SignIn.method()]}). Try "${SignIn.METHOD_NAMES[next]}"?`,
@@ -208,7 +210,7 @@ class BurrowWindow {
   pagePayload(wc, base = this.ctx.themePayload(this.isPrivate)) {
     return {
       ...base,
-      version: require('electron').app.getVersion(),
+      version: app.getVersion(),
       workspace: this.isPrivate ? null : this.tabs.workspaceOf(wc),
       workspaces: this.isPrivate ? [] : this.tabs.workspaces.map((w) => ({ id: w.id, name: w.name })),
     };
@@ -355,13 +357,12 @@ class BurrowWindow {
   }
 
   // The real web address of a tab (in reader view, the article's original page).
-  pageUrl(t) { return this.tabs.state().tabs.find((x) => x.id === t.id)?.rawUrl || t.url; }
+  pageUrl(t) { return readerOriginal(t.url) || t.url; }
 
   // ---------- Notes (one per website) ----------
   currentHost() {
     const t = this.tabs.active;
-    if (!t) return '';
-    try { const u = new URL(this.pageUrl(t)); return /^https?:$/.test(u.protocol) ? u.host : ''; } catch { return ''; }
+    return t ? fullHost(this.pageUrl(t)) : '';
   }
 
   // ---------- AI side panel ----------
@@ -430,7 +431,7 @@ class BurrowWindow {
     if (!q) return;
     const { url, copy } = AI.askUrl(this.ctx.store.get('aiProvider'), q);
     if (copy) {
-      require('electron').clipboard.writeText(q);
+      clipboard.writeText(q);
       const name = AI.PROVIDERS[this.ctx.store.get('aiProvider')]?.name || 'the AI';
       this.toasts.show({ text: `Question copied. Press Ctrl+V in ${name}`, ms: 7000 });
     }
@@ -517,9 +518,7 @@ class BurrowWindow {
       isBurrowPage: wc.getURL().startsWith('burrow://'), isPrivate: this.isPrivate,
       engine: store.get('searchEngine'), aiProvider: store.get('aiProvider'),
     });
-    const ids = new Set();
-    const collect = (list) => list.forEach((it) => { if (it.id && !it.disabled) ids.add(it.id); if (it.sub) collect(it.sub); });
-    collect(items);
+    const ids = new Set(items.filter((it) => it.id && !it.disabled).map((it) => it.id));
     const token = (this.pageMenu?.token || this.menuTokens || 0) + 1;
     this.menuTokens = token;
     this.pageMenu = { token, tab, p, ids };
@@ -564,7 +563,5 @@ class BurrowWindow {
     this.ctx.onClosed(this);
   }
 }
-
-const CtxMenu = require('./ctxmenu');
 
 module.exports = { BurrowWindow };

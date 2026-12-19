@@ -9,9 +9,6 @@ function svGeom() {
   const right = Math.max(panel.hidden ? 0 : panel.offsetWidth, aiState.open ? aiState.width : 0);
   return { top, left, width: Math.max(0, window.innerWidth - left - right) };
 }
-// Whenever the layout changes, redraw the divider and the AI panel too.
-const svBaseLayout = sendLayout;
-sendLayout = function () { svBaseLayout(); renderSplit(); renderAIPanel(); };
 window.addEventListener('resize', () => { renderSplit(); renderAIPanel(); });
 
 // =============== Split view ===============
@@ -157,7 +154,7 @@ function renderAIPanel() {
 B.ai.onState((st) => {
   const opened = st.open && !aiState.open;
   aiState = st;
-  if (st.open && !panel.hidden) { panel.hidden = true; svBaseLayout(); } // one right-side panel at a time
+  if (st.open && !panel.hidden) { panel.hidden = true; sendLayout(); } // one right-side panel at a time
   if (opened) bump(aiPanelEl, 'slide-in');
   renderAIPanel();
   renderSplit();
@@ -169,8 +166,7 @@ $('aiSeg').addEventListener('click', (e) => {
   if (b) B.setPrefs({ aiProvider: b.dataset.ai });
 });
 $('aiPop').onclick = () => {
-  const p = (UI.theme?.prefs.aiProviders || []).find((x) => x.id === aiState.provider);
-  const home = { claude: 'https://claude.ai/new', chatgpt: 'https://chatgpt.com/', gemini: 'https://gemini.google.com/app' }[p?.id];
+  const home = window.BurrowAI.PROVIDERS[aiState.provider]?.home;
   if (home) B.library.open(home, true);
   B.ai.panel(false);
 };
@@ -194,14 +190,6 @@ $('aiResize').addEventListener('pointermove', (e) => {
 const aiEnd = () => { aiDrag = null; document.body.classList.remove('split-resizing'); };
 $('aiResize').addEventListener('pointerup', aiEnd);
 $('aiResize').addEventListener('pointercancel', aiEnd);
-
-// Opening Bookmarks/History/Notes/Settings closes the AI panel (one right-side panel at a time).
-const ntBaseOpenPanel = openPanel;
-openPanel = function (name) {
-  if (aiState.open) B.ai.panel(false);
-  ntBaseOpenPanel(name);
-  if (name === 'notes') ntLoad();
-};
 
 // =============== Notes ===============
 let ntHost = '';
@@ -274,10 +262,9 @@ B.tabs.onChange(() => {
 B.theme.onChange(() => renderAIPanel());
 
 // =============== Palette + menu entries ===============
-const svBasePalActions = palActions;
-palActions = function () {
-  const list = svBasePalActions();
-  const A = (label, run, key = '', words = '') => ({ kind: 'action', label, run, key, words });
+function panesActions() {
+  const A = palAction;
+  const list = [];
   const sp = UI.state.split;
   if (sp) {
     list.push(A('Close split view', () => B.split.off(), 'CTRL \\', 'unsplit side by side'));
@@ -310,17 +297,15 @@ palActions = function () {
   if (!UI.state.isPrivate) list.push(A('Weekly report', () => B.openReport(), '', 'stats week time screen report mochi'));
   if (!UI.state.isPrivate) list.push(A('Import bookmarks and history', () => { openPanel('settings'); setTimeout(() => { const d = $('importSect'); if (d) d.open = true; }, 50); }, '', 'import chrome edge firefox brave opera move switch browser'));
   list.push(A('Focus settings (time limits)', () => { openPanel('settings'); setTimeout(() => { const d = $('focusSect'); if (d) d.open = true; }, 50); }, '', 'limit time doomscroll'));
-  if (t && /^https?:/.test(t.rawUrl || '')) {
-    let host = '';
-    try { host = new URL(t.rawUrl).host.replace(/^www\./, ''); } catch { host = ''; }
-    if (host) list.push(A(`Limit ${host} to 30 min a day`, async () => { await B.focus.setLimit(host, 30); mochiSay(`I'll keep an eye on ${host}`, { pose: 'wave', essential: true }); }, '', 'focus limit time doomscroll'));
+  const host = siteHost(t?.rawUrl);
+  if (host) {
+    list.push(A(`Limit ${host} to 30 min a day`, async () => { await B.focus.setLimit(host, 30); mochiSay(`I'll keep an eye on ${host}`, { pose: 'wave', essential: true }); }, '', 'focus limit time doomscroll'));
   }
   // Tab sleeping
   list.push(A('Put other tabs to sleep now', () => B.tabs.sleepNow(), '', 'sleep memory free ram slow zz'));
   if (t) {
     list.push(A(t.keepAwake ? 'Let this tab sleep normally' : 'Keep this tab awake', () => B.tabs.keepAwake(t.id), '', 'sleep zz'));
-    let site = '';
-    try { site = /^https?:/.test(t.rawUrl || '') ? new URL(t.rawUrl).host : ''; } catch { site = ''; }
+    const site = fullHost(t.rawUrl);
     const never = UI.theme?.prefs.sleep?.never || [];
     if (site) {
       list.push(never.includes(site)
@@ -334,6 +319,6 @@ palActions = function () {
     list.push(A('Export notes as Markdown', () => B.notes.exportAll(), '', 'md save notes'));
   }
   return list;
-};
+}
 
 (window.__loaded = window.__loaded || []).push('panes');

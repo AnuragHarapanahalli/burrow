@@ -1,6 +1,5 @@
 // The weekly report page. All numbers come from the main process (stats.js); nothing leaves the computer.
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = window.burrowPage;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 let tokens = null;
@@ -16,7 +15,7 @@ function fmt(sec) {
   return m ? `${m} min` : '<1 min';
 }
 const dateOf = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
-const todayKey = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+const todayKey = dayKey();
 function range(start, end) {
   const a = dateOf(start), b = dateOf(end);
   return a.getMonth() === b.getMonth()

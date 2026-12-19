@@ -10,8 +10,9 @@
 // 2026-11-20, where 'both' was refused), 'both' or 'electron' (Ctrl+K → "Google sign-in method"). If Google still refuses, Burrow notices its
 // "Couldn't sign you in" page and offers the next method.
 const SIGNIN_HOSTS = ['accounts.google.com', 'accounts.youtube.com'];
-const METHODS = ['chrome', 'both', 'electron']; // the first is the default; "Try it" goes down the list
-const METHOD_NAMES = { both: 'Chrome pieces + Electron identity', chrome: 'Chrome pieces', electron: 'Electron identity' };
+// The first is the default; "Try it" goes down the list.
+const METHOD_NAMES = { chrome: 'Chrome pieces', both: 'Chrome pieces + Electron identity', electron: 'Electron identity' };
+const METHODS = Object.keys(METHOD_NAMES);
 
 let store = null;
 let selftest = false;
@@ -62,7 +63,7 @@ function retryUrl(rejectedUrl) {
   try {
     const u = new URL(rejectedUrl);
     if (u.hostname === '127.0.0.1') return `${u.origin}/__burrow_signin_test/start`; // (the self-test's stand-in)
-    const c = new URL(rejectedUrl).searchParams.get('continue');
+    const c = u.searchParams.get('continue');
     if (c && /^https:\/\//.test(c)) return `https://accounts.google.com/ServiceLogin?continue=${encodeURIComponent(c)}`;
   } catch { /* fall through */ }
   return 'https://accounts.google.com/';
@@ -78,4 +79,4 @@ function attach(ses) {
   });
 }
 
-module.exports = { init, attach, method, setMethod, nextMethod, isSignIn, isRejected, uaFor, identityFor, retryUrl, METHODS, METHOD_NAMES };
+module.exports = { init, attach, method, setMethod, nextMethod, isSignIn, isRejected, uaFor, identityFor, retryUrl, METHOD_NAMES };

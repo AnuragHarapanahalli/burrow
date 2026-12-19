@@ -1,5 +1,7 @@
 // Burrow main process: the "brain". Starts the app, keeps settings, history, bookmarks and
 // downloads, and routes messages from each window's interface to that window (main/window.js).
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { app, ipcMain, protocol, net, nativeTheme, systemPreferences, session, dialog, clipboard, shell, webContents: WebContents } = require('electron');
@@ -20,7 +22,8 @@ const Changelog = require('../shared/changelog');
 const Reader = require('./reader');
 const { BurrowWindow } = require('./window');
 const { Tabs } = require('./tabs');
-const { NEWTAB, ENGINES } = require('./url');
+const { NEWTAB, ENGINES, toUrl } = require('./url');
+const { siteHost } = require('../shared/util');
 const AI = require('../shared/ai');
 
 const ROOT = path.join(__dirname, '..');
@@ -36,7 +39,7 @@ function bugReportUrl({ title, what, steps, includeSystem }) {
     '**Steps to reproduce**', clip(steps, 1500) || '_(not filled in)_', '',
   ];
   if (includeSystem) {
-    body.push('---', `Burrow v${app.getVersion()} · ${process.platform} ${require('os').release()} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`);
+    body.push('---', `Burrow v${app.getVersion()} · ${process.platform} ${os.release()} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`);
   }
   const q = new URLSearchParams({ title: clip(title, 120), body: body.join('\n'), labels: 'bug' });
   return `${base}/new?${q}`;
@@ -57,10 +60,10 @@ const SELFTEST = process.env.BURROW_SELFTEST;
 if (SELFTEST) {
   // Always start from a clean slate: a profile left over from an earlier run would make the
   // "first launch" checks fail (search engine already chosen, tour already seen, …).
-  for (const d of ['profile', 'downloads']) require('fs').rmSync(path.join(SELFTEST, d), { recursive: true, force: true });
+  for (const d of ['profile', 'downloads']) fs.rmSync(path.join(SELFTEST, d), { recursive: true, force: true });
   app.setPath('userData', path.join(SELFTEST, 'profile'));
   app.setPath('downloads', path.join(SELFTEST, 'downloads'));
-  require('fs').mkdirSync(path.join(SELFTEST, 'downloads'), { recursive: true });
+  fs.mkdirSync(path.join(SELFTEST, 'downloads'), { recursive: true });
   // Keep running at full speed even when the test window is behind other windows (you may be
   // using the computer meanwhile): no paused paints, no slowed-down timers.
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
@@ -119,7 +122,7 @@ function linkFromArgs(argv) {
   for (const a of (argv || []).slice(1)) {
     if (/^https?:\/\//i.test(a)) return a;
     if (/\.(html?|xhtml|pdf)$/i.test(a) && !a.startsWith('-')) {
-      try { if (require('fs').existsSync(a)) return pathToFileURL(a).toString(); } catch { /* not a file */ }
+      try { if (fs.existsSync(a)) return pathToFileURL(a).toString(); } catch { /* not a file */ }
     }
   }
   return null;
@@ -176,7 +179,7 @@ function themePayload(isPrivate = false) {
     nightTint: store.get('nightTint') !== false,
     nightMode: night,
     reportOn: store.get('reportOn') !== false,
-    engines: Object.entries(ENGINES).map(([id, e]) => ({ id, name: e.name, host: new URL(e.url).host.replace(/^www\./, '') })),
+    engines: Object.entries(ENGINES).map(([id, e]) => ({ id, name: e.name, host: siteHost(e.url) })),
   };
   return { settings, tokens, presets: Theme.PRESETS, prefs, isPrivate };
 }
@@ -355,7 +358,6 @@ const getImporter = () => importer || (importer = new Importer(SELFTEST
 function importSources() {
   return getImporter().sources().map((src) => ({ id: src.id, label: src.label, browser: src.browser, ...getImporter().preview(src) }));
 }
-const hostKey = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
 function runImport(id, want) {
   const src = getImporter().sources().find((x) => x.id === String(id));
   if (!src) return null;
@@ -364,8 +366,8 @@ function runImport(id, want) {
   try { data = getImporter().read(src, opts); } catch (err) { return { error: String(err.message || err) }; }
   const bookmarks = opts.bookmarks ? library.importBookmarks(data.bookmarks) : { added: 0, skipped: 0 };
   const history = opts.history ? library.importHistory(data.history) : { added: 0 };
-  const have = new Set((store.get('quickLinks') || []).map((q) => hostKey(q.url)));
-  const top = topSites(data.history).filter((t) => !have.has(hostKey(t.url)));
+  const have = new Set((store.get('quickLinks') || []).map((q) => siteHost(q.url)));
+  const top = topSites(data.history).filter((t) => !have.has(siteHost(t.url)));
   everyWindow((w) => w.sendBookmarks());
   store.set('importedFrom', [...new Set([...(store.get('importedFrom') || []), src.browser])]);
   return { label: src.label, bookmarks, history, top };
@@ -373,14 +375,14 @@ function runImport(id, want) {
 // Add suggested sites to the new tab's quick links (up to 8 in all, web addresses only).
 function addQuickLinks(sites) {
   const links = [...(store.get('quickLinks') || [])];
-  const have = new Set(links.map((q) => hostKey(q.url)));
+  const have = new Set(links.map((q) => siteHost(q.url)));
   for (const site of (Array.isArray(sites) ? sites : []).slice(0, 8)) {
     if (links.length >= 8) break;
     try {
       const u = new URL(String(site?.url || ''));
-      if (!/^https?:$/.test(u.protocol) || have.has(hostKey(u.href))) continue;
+      if (!/^https?:$/.test(u.protocol) || have.has(siteHost(u.href))) continue;
       links.push({ name: String(site.name || u.host).replace(/\s+/g, ' ').trim().slice(0, 24) || u.host, url: u.href });
-      have.add(hostKey(u.href));
+      have.add(siteHost(u.href));
     } catch { /* not an address */ }
   }
   store.set('quickLinks', links);
@@ -419,7 +421,6 @@ function maybeNudge(w) {
   setTimeout(() => w.send('mochi-say', { text: 'Your week in Burrow is ready! Click me to see it', pose: 'celebrate', opens: 'report', ms: 12000 }), 900);
 }
 const REPORT = 'burrow://report/';
-const reportPage = (e) => (e.sender.getURL().startsWith('burrow://report') ? winOfPage(e.sender) : null);
 
 // ---------------- Windows ----------------
 // Every open normal window is saved, so they all come back after a restart.
@@ -479,7 +480,8 @@ function overChrome(w, x, y) {
 const winOfUi = (wc) => [...windows].find((w) => w.ui.webContents === wc);
 const winOfToast = (wc) => [...windows].find((w) => w.toasts?.view?.webContents === wc);
 const winOfPage = (wc) => [...windows].find((w) => w.ownsPage(wc));
-const isBurrowPage = (wc) => wc.getURL().startsWith('burrow://');
+// A message from one of Burrow's own pages (or only from the one named): its window, else null.
+const burrowPage = (e, name = '') => (e.sender.getURL().startsWith('burrow://' + name) && winOfPage(e.sender)) || null;
 
 // ---------------- Messages from each window's interface ----------------
 function registerIpc() {
@@ -602,7 +604,7 @@ function registerIpc() {
   on('tab:close', (w, id) => w.tabs.close(Number(id)));
   on('tab:activate', (w, id) => w.tabs.activate(Number(id)));
   on('tab:navigate', (w, text) => w.tabs.navigate(String(text || '')));
-  on('tab:search', (w, text) => w.tabs.create(require('./url').toUrl(String(text || ''), store.get('searchEngine'))));
+  on('tab:search', (w, text) => w.tabs.create(toUrl(String(text || ''), store.get('searchEngine'))));
   on('ai:ask', (w, text, newTab) => w.ask(String(text || ''), { newTab: !!newTab }));
   handle('palette:tabs', (w) => w.allTabs());
   on('tab:reopen', (w) => w.tabs.reopenClosed());
@@ -732,12 +734,12 @@ function registerIpc() {
 
   // ---- Burrow's own pages (new tab). Websites never get this bridge. ----
   ipcMain.handle('page:theme', (e) => {
-    const w = isBurrowPage(e.sender) && winOfPage(e.sender);
+    const w = burrowPage(e);
     return w ? w.pagePayload(e.sender) : null;
   });
   // Quick links: web addresses only; a link is global or belongs to one existing workspace.
   ipcMain.on('page:quick-links', (e, links) => {
-    const w = isBurrowPage(e.sender) && winOfPage(e.sender);
+    const w = burrowPage(e);
     if (!w || !Array.isArray(links)) return;
     const wsIds = new Set(normalWindows().flatMap((x) => x.tabs.workspaces.map((ws) => ws.id)));
     const clean = links.slice(0, 64).map((l) => {
@@ -746,7 +748,7 @@ function registerIpc() {
       try {
         const u = new URL(String(l?.url || ''));
         if (!/^https?:$/.test(u.protocol)) return null;
-        const link = { name: name || u.host.replace(/^www\./, ''), url: u.href };
+        const link = { name: name || siteHost(u.href), url: u.href };
         if (ws) link.ws = ws;
         return link;
       } catch { return null; }
@@ -755,32 +757,31 @@ function registerIpc() {
     broadcastTheme();
   });
   ipcMain.on('page:search-engine', (e, id) => {
-    if (isBurrowPage(e.sender) && winOfPage(e.sender)) setPrefs({ searchEngine: String(id || '') });
+    if (burrowPage(e)) setPrefs({ searchEngine: String(id || '') });
   });
   // The new tab's bug form: open the prefilled GitHub page in a new tab of the same window.
   ipcMain.on('page:report-bug', (e, report) => {
-    const w = isBurrowPage(e.sender) && winOfPage(e.sender);
+    const w = burrowPage(e);
     if (!w || !String(report?.title || '').trim()) return;
     const url = bugReportUrl(report || {});
     if (url) w.tabs.create(url);
   });
   ipcMain.on('page:ask', (e, text) => {
-    const w = isBurrowPage(e.sender) && winOfPage(e.sender);
+    const w = burrowPage(e);
     if (w) w.ask(String(text || ''), { pageWc: e.sender });
   });
   // The reader page asks for the article it should show (by its one-time key).
   ipcMain.handle('page:reader', (e, key) => {
-    if (!e.sender.getURL().startsWith('burrow://reader') || !winOfPage(e.sender)) return null;
+    if (!burrowPage(e, 'reader')) return null;
     return Reader.get(key);
   });
   // The welcome tour (burrow://welcome only) can set up the basics and open AI sign-in pages.
   // The welcome tour's "Bring your stuff" step (burrow://welcome only).
-  const welcomePage = (e) => e.sender.getURL().startsWith('burrow://welcome') && winOfPage(e.sender);
-  ipcMain.handle('page:import-sources', (e) => (welcomePage(e) ? importSources() : null));
-  ipcMain.handle('page:import-run', (e, id, want) => (welcomePage(e) ? runImport(id, want) : null));
-  ipcMain.handle('page:import-quicklinks', (e, sites) => (welcomePage(e) ? addQuickLinks(sites) : 0));
+  ipcMain.handle('page:import-sources', (e) => (burrowPage(e, 'welcome') ? importSources() : null));
+  ipcMain.handle('page:import-run', (e, id, want) => (burrowPage(e, 'welcome') ? runImport(id, want) : null));
+  ipcMain.handle('page:import-quicklinks', (e, sites) => (burrowPage(e, 'welcome') ? addQuickLinks(sites) : 0));
   ipcMain.on('page:welcome', (e, action, value) => {
-    const w = e.sender.getURL().startsWith('burrow://welcome') && winOfPage(e.sender);
+    const w = burrowPage(e, 'welcome');
     if (!w) return;
     if (action === 'mode') setTheme({ mode: String(value) });
     else if (action === 'seed') setTheme({ seed: String(value), useWindowsAccent: false });
@@ -799,8 +800,7 @@ function registerIpc() {
   });
   // ---- The Burrow gate (burrow://gate only). The site comes from the page's own address. ----
   const gatePage = (e) => {
-    if (!e.sender.getURL().startsWith('burrow://gate')) return null;
-    const w = winOfPage(e.sender);
+    const w = burrowPage(e, 'gate');
     if (!w) return null;
     const q = new URL(e.sender.getURL()).searchParams;
     const site = focus.limits[q.get('site')] !== undefined || focus.session ? q.get('site') : null;
@@ -832,8 +832,7 @@ function registerIpc() {
   });
   // ---- Offline / can't-reach pages (burrow://offline only) ----
   const offlinePage = (e) => {
-    if (!e.sender.getURL().startsWith('burrow://offline')) return null;
-    const w = winOfPage(e.sender);
+    const w = burrowPage(e, 'offline');
     if (!w) return null;
     const q = new URL(e.sender.getURL()).searchParams;
     const u = q.get('u') || '';
@@ -842,9 +841,7 @@ function registerIpc() {
   ipcMain.handle('page:offline-info', (e) => {
     const o = offlinePage(e);
     if (!o) return null;
-    let host = '';
-    try { host = o.url ? new URL(o.url).host.replace(/^www\./, '') : ''; } catch { host = ''; }
-    return { url: o.url, host, code: o.code, best: fun.state().hopBest };
+    return { url: o.url, host: siteHost(o.url), code: o.code, best: fun.state().hopBest };
   });
   // Is the site back? A quick check; if it answers (and you're not mid-game) the tab goes back to it.
   ipcMain.handle('page:offline-retry', async (e, go) => {
@@ -875,14 +872,13 @@ function registerIpc() {
   });
   // ---- New tab: the stat line (and the weekly nudge) ----
   // ---- Mochi's menu on the new tab (burrow://newtab only) ----
-  const newtabPage = (e) => isBurrowPage(e.sender) && e.sender.getURL().startsWith('burrow://newtab') && winOfPage(e.sender);
   ipcMain.handle('page:mochi-info', (e) => {
-    const w = newtabPage(e);
+    const w = burrowPage(e, 'newtab');
     if (!w) return null;
     return { isPrivate: w.isPrivate, carrots: fun.state().carrots, session: focus.session?.phase || null, night: !!store.get('nightMode') };
   });
   ipcMain.on('page:mochi', (e, action) => {
-    const w = newtabPage(e);
+    const w = burrowPage(e, 'newtab');
     if (!w) return;
     if (action === 'hop') w.tabs.navigateFrom(e.sender, 'burrow://offline/?play=1');
     if (w.isPrivate) return; // the rest is for normal windows
@@ -896,14 +892,14 @@ function registerIpc() {
     else if (action === 'night') setNight(!store.get('nightMode'));
   });
   ipcMain.handle('page:statline', (e) => {
-    const w = isBurrowPage(e.sender) && e.sender.getURL().startsWith('burrow://newtab') && winOfPage(e.sender);
+    const w = burrowPage(e, 'newtab');
     if (!w) return null;
     maybeNudge(w);
     return statLine(w);
   });
   // ---- The weekly report (burrow://report only) ----
   ipcMain.handle('page:report', (e, offset) => {
-    const w = reportPage(e);
+    const w = burrowPage(e, 'report');
     if (!w) return null;
     const n = Math.max(0, Math.min(4, Math.floor(Number(offset) || 0)));
     const wk = stats.week(n);
@@ -918,11 +914,11 @@ function registerIpc() {
     };
   });
   ipcMain.on('page:report-action', (e, action) => {
-    const w = reportPage(e);
+    const w = burrowPage(e, 'report');
     if (w && action === 'settings') w.send('open-panel', 'settings');
   });
   ipcMain.on('page:navigate', (e, text) => {
-    const w = isBurrowPage(e.sender) && winOfPage(e.sender);
+    const w = burrowPage(e);
     if (w) w.tabs.navigateFrom(e.sender, String(text || ''));
   });
 }

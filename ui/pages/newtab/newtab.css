@@ -145,14 +145,11 @@ h1 { margin: 0 0 22px; font-size: clamp(34px, 5.4vw, 64px); font-weight: var(--w
 .bug-btn:hover { background: var(--sel-bg); color: var(--sel-fg); border-color: var(--fg); }
 .bug-btn:active { transform: scale(.95); }
 
-.bug-scrim {
-  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 24px;
-  background: color-mix(in srgb, var(--fg) 35%, transparent); animation: fade .15s ease-out;
-}
-.bug-scrim[hidden] { display: none; }
+.bug-dialog { width: min(560px, calc(100% - 48px)); padding: 0; border: 0; background: none; color: inherit; overflow: visible; }
+.bug-dialog::backdrop { background: color-mix(in srgb, var(--fg) 35%, transparent); animation: fade .15s ease-out; }
 @keyframes fade { from { opacity: 0; } }
 .bug-form {
-  width: min(560px, 100%); background: var(--bg); border: var(--rule); box-shadow: var(--float-shadow);
+  background: var(--bg); border: var(--rule); box-shadow: var(--float-shadow);
   padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; animation: rise .2s cubic-bezier(.2,.8,.2,1);
 }
 .bug-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: var(--rule); padding-bottom: 10px; }
@@ -212,7 +209,7 @@ body.mochi-off .mochi-spot { display: none; }
   font: inherit; font-size: 14px; font-weight: 500; color: var(--fg); background: none; border: 0; cursor: pointer;
   transition: background-color .08s, color .08s;
 }
-.mm-item:focus { background: var(--sel-bg); color: var(--sel-fg); outline: 0; }
+.mm-item.on { background: var(--sel-bg); color: var(--sel-fg); outline: 0; }
 .mm-item .ico { width: 14px; height: 14px; flex: none; display: grid; place-items: center; font-family: 'Silkscreen', monospace; font-size: 10px; }
 .mm-item .ico i { display: block; width: 8px; height: 8px; background: var(--accent); }
 .mm-sep { height: 1px; background: var(--line); margin: 4px 0; }

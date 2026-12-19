@@ -101,8 +101,12 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
 
     // --- Report a bug ---
     await pjs("document.getElementById('bugBtn').click()");
-    check(await until(async () => (await pjs("!document.getElementById('bugScrim').hidden"))), 'Report a bug opens the form');
+    check(await until(async () => (await pjs("document.getElementById('bugDialog').open"))), 'Report a bug opens the form');
     await shot('00c-bug-form', true);
+    tabs.active.view.webContents.focus();
+    tabs.active.view.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
+    check(await until(() => pjs("!document.getElementById('bugDialog').open")), 'Esc closes it');
+    await pjs("document.getElementById('bugBtn').click()");
     await pjs("document.getElementById('bugForm').requestSubmit()");
     await wait(200);
     check((await pjs("document.getElementById('bugError').textContent")).length > 0, 'submitting without a title shows an error');
@@ -124,8 +128,8 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     // From the menu
     const menuTab = tabs.create('burrow://newtab/#report-bug');
     await ready(menuTab);
-    await until(() => menuTab.view.webContents.executeJavaScript("!document.getElementById('bugScrim').hidden"));
-    check(await menuTab.view.webContents.executeJavaScript("!document.getElementById('bugScrim').hidden"), 'Menu \u2192 Report a bug opens the form directly');
+    await until(() => menuTab.view.webContents.executeJavaScript("document.getElementById('bugDialog').open"));
+    check(await menuTab.view.webContents.executeJavaScript("document.getElementById('bugDialog').open"), 'Menu \u2192 Report a bug opens the form directly');
     tabs.close(menuTab.id);
     await wait(300);
     check(await until(async () => (await pjs("document.querySelectorAll('#links .ql').length") === 4)), 'Edit shows editable links');
@@ -907,7 +911,8 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     // ================= Phase 9: weekly report + new-tab stat line =================
     const focus = getFocus();
     const stats = getStats();
-    const { keyOf, mondayOf, addDays } = require('./stats');
+    const { mondayOf, addDays } = require('./stats');
+    const { dayKey: keyOf } = require('../shared/util');
     const http9 = require('http');
     const srv9 = http9.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>Stats test</title><p>Reading.</p>'); });
     await new Promise((r) => srv9.listen(0, '127.0.0.1', r));
@@ -1920,7 +1925,8 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     await save(r1.view.webContents, 'burrow-gate');
     // A week in the weekly report
     const stats = getStats();
-    const { keyOf, mondayOf, addDays } = require('./stats');
+    const { mondayOf, addDays } = require('./stats');
+    const { dayKey: keyOf } = require('../shared/util');
     stats.clear();
     const mon = addDays(mondayOf(new Date()), -7);
     const day = (o) => ({ sites: {}, total: 0, limited: 0, hadLimits: true, hit: false, focus: 0, eaten: 0, snoozes: 0, unlocks: 0, slept: 0, freedMB: 0, ...o });
@@ -2413,7 +2419,7 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     for (const [lk, md] of [['soft', 'dark'], ['classic', 'light']]) {
       setTheme({ look: lk, mode: md });
       await until(async () => (await page32('document.documentElement.dataset.look + document.documentElement.dataset.mode')) === lk + md);
-      nt32.view.webContents.focus();
+      if (lk === 'soft') nt32.view.webContents.focus(); else ui.webContents.focus(); // (it must also work without keyboard focus)
       await page32("document.getElementById('mochi').click()");
       await until(() => page32("!document.getElementById('mochiMenu').hidden"));
       const seen = [];

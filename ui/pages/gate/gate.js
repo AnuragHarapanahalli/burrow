@@ -1,6 +1,5 @@
 // The Burrow gate: shown instead of a site whose daily time is used up (or during a focus session).
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = window.burrowPage;
 let info = null;
 let tokens = null;
@@ -24,7 +23,7 @@ function render() {
   $('pills').innerHTML = pills.join('');
 
   const cards = [`<button class="card" data-act="back"><b>&larr; Go back</b><span>Where you were before</span></button>`];
-  for (const l of info.links) cards.push(`<button class="card" data-act="open" data-url="${esc(l.url)}"><b>${esc(l.name)}</b><span>${esc(new URL(l.url).host.replace(/^www\./, ''))}</span></button>`);
+  for (const l of info.links) cards.push(`<button class="card" data-act="open" data-url="${esc(l.url)}"><b>${esc(l.name)}</b><span>${esc(siteHost(l.url))}</span></button>`);
   if (focus) cards.push(`<button class="card" data-act="end-session"><b>End session early</b><span>${esc(info.name)} opens again</span></button>`);
   else cards.push(`<button class="card" data-act="start-session"><b>Start a focus session</b><span>25 minutes, Mochi guards</span></button>`);
   cards.push(`<button class="card" data-act="stretch"><b>2-minute stretch</b><span>Stand up, breathe, come back</span></button>`);

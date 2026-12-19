@@ -17,12 +17,14 @@ function showOverlay(which) {
 }
 function hideOverlay() {
   if (overlay.hidden) return;
+  const was = openFloater;
   overlay.hidden = true;
   openFloater = null;
   Object.values(FLOATERS).forEach((el) => { el.hidden = true; });
   ['wsBtn', 'menuBtn', 'bmMore'].forEach((id) => $(id).setAttribute('aria-expanded', 'false'));
   address.setAttribute('aria-expanded', 'false');
   B.setOverlay(false);
+  if (was === 'ctx') cmClosed(); // (ctxmenu.js)
 }
 window.hideOverlay = hideOverlay;
 $('backdrop').addEventListener('mousedown', (e) => { e.preventDefault(); hideOverlay(); if (UI.editing) address.blur(); });
@@ -145,7 +147,6 @@ mainMenu.addEventListener('click', (e) => {
   const row = e.target.closest('[data-cmd]');
   if (!row) return;
   const cmd = row.dataset.cmd;
-  if (cmd === 'newws') { openWorkspaceMenu(); wsEditing = 'new'; renderWorkspaceMenu(); return; }
   // Zoom buttons keep the menu open so you can click several times.
   if (cmd.startsWith('zoom')) { B.zoom(cmd === 'zoomin' ? 1 : cmd === 'zoomout' ? -1 : 0); return; }
   hideOverlay();
@@ -160,7 +161,6 @@ mainMenu.addEventListener('click', (e) => {
   else if (cmd === 'split') window.openSplitPicker();
   else if (cmd === 'reader') window.toggleReader();
   else if (cmd === 'ai') B.ai.panel();
-  else if (cmd === 'reopen') B.tabs.reopen();
   else if (cmd === 'bmbar') B.setPrefs({ bookmarksBar: !UI.theme?.prefs.bookmarksBar });
   else if (cmd === 'focus') B.focus.session(UI.focus?.session ? 'end' : 'start');
   else if (cmd === 'report') B.openReport();
