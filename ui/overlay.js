@@ -197,18 +197,6 @@ wsMenu.addEventListener('keydown', (e) => {
 });
 
 // =============== Address bar + suggestions ===============
-let suggestions = [];   // [{ kind, … }]; the first row is always "what you typed", so Enter does that
-let sel = 0;
-let found = [];         // the matches from main/suggest.js for the last letters you typed
-let suggestAsk = 0;     // ignore answers that arrive after you typed on, or left the address bar
-function clearSuggest() { suggestAsk++; suggestions = []; found = []; }
-// What you typed, then a quick answer if there is one, then the matches.
-function suggestRows(q) {
-  const typed = typedRows(q);
-  const answer = found.filter((r) => r.kind === 'answer' && r.text === q);
-  return [typed[0], ...answer, ...typed.slice(1), ...found.filter((r) => r.kind !== 'answer')];
-}
-const looksLikeUrl = (s) => /^(https?:\/\/|localhost|burrow:\/\/)/i.test(s) || (!/\s/.test(s) && /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(s));
 const aiName = () => {
   const p = UI.theme?.prefs;
   return p?.aiProviders.find((x) => x.id === p.aiProvider)?.name || 'AI';
@@ -228,81 +216,49 @@ function typedRows(q) {
   return askFirst(q) ? [ask, search] : [search, ask];
 }
 
-function renderSuggest() {
-  if (!suggestions.length) { if (!suggestBox.hidden) hideOverlay(); return; }
-  const r = $('addressForm').getBoundingClientRect();
-  suggestBox.style.left = r.left + 'px';
-  suggestBox.style.top = (r.bottom + 4) + 'px';
-  suggestBox.style.width = r.width + 'px';
-  suggestBox.innerHTML = suggestions.map((s, i) => {
-    const kind = { go: 'GO', search: 'FIND', ask: 'ASK', bookmark: '&#9733; SAVED', history: 'PAST', past: 'FIND', tab: 'TAB', site: 'SITE', answer: '=' }[s.kind];
-    let main;
-    if (s.kind === 'go') main = `Go to <b>${esc(s.text)}</b>`;
-    else if (s.kind === 'search') main = `Search ${esc(engineName())} for <b>${esc(s.text)}</b>`;
-    else if (s.kind === 'ask') main = `Ask ${esc(aiName())}: <b>${esc(s.text)}</b>`;
-    else if (s.kind === 'past') main = `${esc(s.text)}<span class="u">you searched this before</span>`;
-    else if (s.kind === 'answer') main = `<b>${esc(s.value)}</b><span class="u">click to copy</span>`;
-    else main = `${s.kind === 'tab' ? 'Switch to ' : ''}${esc(s.title)}<span class="u">${esc(s.url.replace(/^https?:\/\/(www\.)?/, ''))}</span>`;
-    return `<div class="sg sg-${s.kind}${i === sel ? ' sel' : ''}" role="option" aria-selected="${i === sel}" data-i="${i}">
-      <span class="kind pixel">${kind}</span><span class="main">${main}</span></div>`;
-  }).join('');
-  if (suggestBox.hidden) showOverlay('suggest');
-  address.setAttribute('aria-expanded', 'true');
-}
-
-address.addEventListener('input', () => {
-  const q = address.value.trim();
-  if (!q) { clearSuggest(); renderSuggest(); return; }
-  // What you typed shows at once. The last matches stay for the few milliseconds the new ones take,
-  // so the list doesn't jump.
-  const ask = ++suggestAsk;
-  sel = 0;
-  suggestions = suggestRows(q);
-  renderSuggest();
-  B.suggest(q).then((rows) => {
-    if (ask !== suggestAsk) return; // you typed on, or left
-    found = rows || [];
-    suggestions = suggestRows(q);
-    renderSuggest();
-  });
+// The list itself is shared with the new tab (shared/suggest-box.js).
+const addressList = new SuggestBox({
+  input: address,
+  box: suggestBox,
+  ask: (q) => B.suggest(q),
+  typedRows,
+  names: () => ({ engine: engineName(), ai: aiName() }),
+  forget: (row) => B.forgetSuggestion(row),
+  show() {
+    const r = $('addressForm').getBoundingClientRect();
+    suggestBox.style.left = r.left + 'px';
+    suggestBox.style.top = (r.bottom + 4) + 'px';
+    suggestBox.style.width = r.width + 'px';
+    if (suggestBox.hidden) showOverlay('suggest');
+    address.setAttribute('aria-expanded', 'true');
+  },
+  hide() { if (!suggestBox.hidden) hideOverlay(); },
+  onPick(row) {
+    UI.editing = false;
+    address.blur();
+    if (row.kind === 'ask') B.ask(row.text, false);
+    else if (row.kind === 'tab') B.tabs.activate(row.id);
+    else if (row.kind === 'answer') { B.copy(row.value); toast(`Copied ${row.value}`, { kind: 'success' }); }
+    else B.tabs.navigate(row.url || row.text);
+  },
 });
-
-function go(i = sel) {
-  const q = address.value.trim();
-  const s = suggestions[i] || typedRows(q)[0];
-  clearSuggest();
-  hideOverlay();
-  UI.editing = false;
-  address.blur();
-  if (!q && !s?.url) return;
-  if (s?.kind === 'ask') B.ask(s.text, false);
-  else if (s?.kind === 'tab') B.tabs.activate(s.id);
-  else if (s?.kind === 'answer') { B.copy(s.value); toast(`Copied ${s.value}`, { kind: 'success' }); }
-  else B.tabs.navigate(s?.url || s?.text || q);
-}
 
 address.addEventListener('focus', () => { UI.editing = true; renderToolbar(); address.select(); });
 address.addEventListener('blur', () => {
   UI.editing = false;
-  clearSuggest();
-  if (!suggestBox.hidden) hideOverlay();
+  addressList.close();
   renderToolbar();
 });
 address.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { clearSuggest(); hideOverlay(); UI.editing = false; renderToolbar(); address.blur(); return; }
-  if (!suggestions.length) return;
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length;
-    renderSuggest();
-  }
+  if (e.key !== 'Escape' || e.defaultPrevented) return; // (the list uses the first Esc to undo a picked row)
+  UI.editing = false;
+  addressList.close();
+  renderToolbar();
+  address.blur();
 });
-$('addressForm').addEventListener('submit', (e) => { e.preventDefault(); go(); });
-suggestBox.addEventListener('mousedown', (e) => {
-  const row = e.target.closest('[data-i]');
-  if (!row) return;
-  e.preventDefault(); // keep focus in the address bar until we navigate
-  go(Number(row.dataset.i));
+$('addressForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (address.value.trim()) addressList.pick(); else address.blur();
 });
 B.onFocusAddress(() => { address.focus(); address.select(); });
 

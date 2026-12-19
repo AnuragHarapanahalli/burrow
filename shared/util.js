@@ -12,7 +12,10 @@
   // A day as 2026-11-19, in local time.
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-  const api = { esc, pad, fullHost, siteHost, dayKey };
+  // Typed text that is an address rather than something to search for.
+  const looksLikeUrl = (s) => /^(https?:\/\/|localhost|burrow:\/\/)/i.test(s) || (!/\s/.test(s) && /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(s));
+
+  const api = { esc, pad, fullHost, siteHost, dayKey, looksLikeUrl };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);

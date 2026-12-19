@@ -8,6 +8,9 @@
       title: 'Better suggestions',
       new: [
         'The address bar suggests more as you type: open tabs to switch to, searches you made before, and well-known sites, with your most-visited pages first.',
+        'Addresses finish themselves: type “you” and Enter opens youtube.com, if you use it a lot. Backspace removes the added part.',
+        'The new tab’s search bar has the same suggestions as the address bar.',
+        'Arrow keys put a suggestion in the bar so you can edit it, Esc brings back what you typed, and × removes a page or past search from your history.',
         'Quick answers: type “45*12” or “5 km in miles” and pick the result to copy it.',
       ],
       fixed: ['Private windows no longer suggest your history and bookmarks in the address bar.'],

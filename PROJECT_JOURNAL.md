@@ -527,6 +527,13 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - Your first `npm run release` created **two** v0.2.0 releases: electron-builder uploads the installer and the portable copy at the same time, and when no release exists yet both uploads create one. `latest.yml` (needed for auto-update) didn't arrive.
 - Fix: `npm run release` now runs `scripts/release.js`, which creates the one release first (or stops if there are duplicates), then builds and uploads into it, and finally checks that all four files are there (installer, blockmap, portable, latest.yml).
 
+**2026-12-19 — Suggestions step 2: how it feels (v0.3.3)**
+- One suggestion list for both places: `shared/suggest-box.js` (behaviour) and `ui/suggest.css` (looks), used by the address bar and the new tab's search bar.
+- **Completion** (`complete()` in main/suggest.js): only for sites you really use (3 visits, or a bookmark), and after a "/" for pages you've been to twice. Never in private windows, never for the built-in site list, and not after a space. When an address is finished for you, Enter goes there; otherwise Enter does what you typed.
+- Arrow keys fill the bar, the first Esc restores what you typed and the second closes the list. × (or Shift+Delete) removes a page from history, or every results page of a past search.
+- The new tab has no suggestions in Ask mode. The letters you typed are bold; page titles are escaped.
+- Self-test: new `v034` part, with real key presses, run on both places. Two older checks were made steadier (Undo picks the newest message; the highlight check waits for the highlight).
+
 **2026-12-19 — Suggestions step 1: the part that always works (v0.3.3)**
 - `main/suggest.js` picks the rows, all from this computer: open tabs, bookmarks, history, past searches (read from results-page addresses, search engines only), well-known sites (`main/popular.js`) and quick answers (`main/answers.js`, a small parser; nothing typed is run as code). How well a page matches counts first, then how often and how recently you visit.
 - Enter always does what you typed. A quick answer is the second row, so "24/7" or "9/11" still searches.

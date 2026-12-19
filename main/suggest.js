@@ -138,4 +138,41 @@ function suggest(q, { history = [], bookmarks = [], tabs = [], isPrivate = false
   return out;
 }
 
-module.exports = { suggest, searchIn };
+// The rest of an address while you type it: "you" → { text: 'youtube.com', url }. Only for sites you
+// really use (3 visits, or a bookmark); after a "/", for pages you've been to twice. Null otherwise.
+function complete(q, { history = [], bookmarks = [], isPrivate = false, now = Date.now() } = {}) {
+  const raw = String(q || '');
+  if (isPrivate || !raw || raw.length > 200 || /\s/.test(raw)) return null;
+  const prefix = /^(https?:\/\/)?(www\.)?/i.exec(raw)[0];
+  const typed = raw.slice(prefix.length).toLowerCase();
+  if (!typed) return null;
+  let best = null;
+  if (typed.includes('/')) {
+    for (const h of history) {
+      const p = look(h);
+      const text = bare(h.url);
+      if (h.visits < 2 || p.search || text.length <= typed.length || !text.toLowerCase().startsWith(typed)) continue;
+      const score = habit(h.visits, h.last, now);
+      if (!best || score > best.score) best = { score, text, url: h.url };
+    }
+  } else {
+    const sites = new Map(); // host → how much you use it
+    const add = (item, visits, last) => {
+      const p = look(item);
+      if (!p.host.startsWith(typed) || p.host === typed) return;
+      const s = sites.get(p.host) || { visits: 0, last: 0, origin: new URL(item.url).origin };
+      s.visits += visits;
+      s.last = Math.max(s.last, last || 0);
+      sites.set(p.host, s);
+    };
+    for (const h of history) add(h, h.visits, h.last);
+    for (const b of bookmarks) add(b, 3, b.created);
+    for (const [host, s] of sites) {
+      const score = s.visits >= 3 ? habit(s.visits, s.last, now) : 0;
+      if (score && (!best || score > best.score)) best = { score, text: host, url: s.origin + '/' };
+    }
+  }
+  return best && { text: prefix + best.text, url: best.url };
+}
+
+module.exports = { suggest, complete, searchIn };

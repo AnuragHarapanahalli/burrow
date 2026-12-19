@@ -126,10 +126,10 @@
 .overlay { position: fixed; inset: 0; z-index: 10; -webkit-app-region: no-drag; /* a click on the tab strip closes an open menu */ }
 .overlay[hidden] { display: none; }
 .backdrop { position: absolute; inset: 0; }
-.menu, .suggest {
+.menu {
   position: absolute; background: var(--bg); border: var(--rule); box-shadow: var(--float-shadow);
 }
-.menu[hidden], .suggest[hidden] { display: none; }
+.menu[hidden] { display: none; }
 
 .menu { width: 300px; }
 .bm-menu { width: 280px; padding: 4px 0; }
@@ -166,17 +166,6 @@
 .ws-new:hover { background: var(--hover); }
 .ws-new input { flex: 1; }
 
-.suggest .sg {
-  display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center;
-  padding: 7px 12px; border-bottom: var(--hair); cursor: pointer;
-}
-.suggest .sg:last-child { border-bottom: 0; }
-.suggest .sg .kind { color: var(--muted); white-space: nowrap; }
-.suggest .sg .main { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.suggest .sg .main .u { color: var(--muted); margin-left: 8px; }
-.suggest .sg.sel { background: var(--sel-bg); color: var(--sel-fg); }
-.suggest .sg.sel .kind, .suggest .sg.sel .u { color: var(--accent); }
-
 /* ---------- Settings: each section is a dropdown showing its current value ---------- */
 :root { interpolate-size: allow-keywords; }
 .sects { border-top: var(--rule); }
@@ -208,9 +197,6 @@
 .mm-zbtn:hover, .mm-zval:hover { background: var(--sel-bg); color: var(--sel-fg); }
 .mm-zbtn:active, .mm-zval:active { transform: scale(.94); }
 
-/* Ask AI row in address suggestions */
-.suggest .sg-ask .kind { color: var(--accent-ink); }
-.suggest .sg-ask.sel .kind { color: var(--accent); }
 .sect-sub { color: var(--muted); margin-top: 6px; }
 
 /* ---------- Ctrl+K command palette ---------- */

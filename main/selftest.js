@@ -2171,7 +2171,7 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     const vb = mainWin.toasts.view.getBounds(), [cw, ch] = mainWin.win.getContentSize();
     check(await until(() => { const b = mainWin.toasts.view.getBounds(); return b.width > 100 && b.y + b.height === ch && b.x === mainWin.layout.left; }), `the message sits at the bottom left, over the page (${vb.width}x${vb.height} of ${cw}x${ch})`);
     await capture(mainWin.toasts.view.webContents, path.join(dir, '75-toast-undo.png'));
-    mainWin.toasts.act(toastsNow().find((t) => t.text === 'Tab closed').id);
+    mainWin.toasts.act(toastsNow().findLast((t) => t.text === 'Tab closed').id); // (the newest: an earlier part may have left one)
     check(await until(() => tabs.visible.some((t) => t.url.includes('/undo-me'))), 'Undo brings it back');
     check(tabs.visible.findIndex((t) => t.url.includes('/undo-me')) === posBefore, 'in the same place');
     // A group: close others → one Undo for all, in their old order.
@@ -2212,9 +2212,15 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
       st.view.webContents.focus();
       for (const m of ['search', 'ask']) {
         await pageJs(`document.querySelector('#modeToggle [data-mode=${m}]').click()`);
-        await pageJs(ring('#q', '.search'));
-        await wait(250); // (the highlight fades in)
-        const r = await pageJs(ring('#q', '.search'));
+        // Wait for the highlight to finish fading in (and take the keyboard again if another window got it).
+        let r, seen = '';
+        await until(async () => {
+          st.view.webContents.focus();
+          r = await pageJs(ring('#q', '.search'));
+          const steady = r.bar !== 'none' && r.bar === seen;
+          seen = r.bar;
+          return steady;
+        });
         check(r.on && r.field === 'none' && r.bar !== 'none' && (lk === 'classic' || / 0px 0px 0px 3px/.test(r.bar)), `new tab, ${lk} ${md}, ${m}: one highlight around the bar, none on the field (${JSON.stringify(r)})`);
         await capture(st.view.webContents, path.join(dir, `82-search-${lk}-${md}-${m}-page.png`));
       }
@@ -2489,15 +2495,15 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     library.visit('https://www.google.com/search?q=zebra+crossing+rules', 'zebra crossing rules - Google Search');
     ui.webContents.focus();
     const type33 = (text) => js(`(() => { address.focus(); address.value = ${JSON.stringify(text)}; address.dispatchEvent(new Event('input')); return document.querySelectorAll('#suggest .sg').length; })()`);
-    const rows33 = () => js("suggestions.map((s) => s.kind + ':' + (s.value || s.text || s.title))");
+    const rows33 = () => js("addressList.rows.map((s) => s.kind + ':' + (s.value || s.text || s.title))");
     await type33('zebra');
     check(await until(async () => (await rows33()).join().includes('tab:Burrow test /zebra-notes')) && (await rows33()).includes('past:zebra crossing rules'), 'typing shows your open tab and your past search: ' + (await rows33()).join(', '));
-    check((await rows33())[0] === 'search:zebra' && await js('sel') === 0, 'Enter still does what you typed: the first row is the search');
+    check((await rows33())[0] === 'search:zebra' && await js('addressList.sel') === 0, 'Enter still does what you typed: the first row is the search');
     await shot('86-suggestions');
     // Keys in quick succession: the list must end up right for the last one.
     for (const x of ['g', 'gi', 'git', 'gith', 'githu', 'github']) type33(x);
     check(await until(async () => (await rows33()).includes('site:GitHub') || (await rows33()).some((r) => /github/i.test(r) && !r.startsWith('search') && !r.startsWith('ask'))) && (await rows33())[0] === 'search:github', 'typing fast ends with the suggestions for what you typed last');
-    const pickRow = (test) => js(`(() => { const i = suggestions.findIndex((s) => ${test}); document.querySelector('#suggest [data-i="' + i + '"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); return i; })()`);
+    const pickRow = (test) => js(`(() => { const i = addressList.rows.findIndex((s) => ${test}); document.querySelector('#suggest [data-i="' + i + '"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); return i; })()`);
     await type33('zebra');
     await until(async () => (await rows33()).join().includes('tab:'));
     await pickRow("s.kind === 'tab'");
@@ -2518,6 +2524,92 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     tabs.close(other33.id);
     tabs.close(t33.id);
     srv33.close();
+    }
+
+    if (section('v034')) {
+    // ================= v0.3.3: how suggestions feel — completion, arrow keys, Esc, ×, the new tab (real keys) =================
+    const { complete } = require('./suggest');
+    const now34 = Date.now();
+    const V = (url, visits, days = 1) => ({ url, title: '', visits, last: now34 - days * 864e5 });
+    const C = (q, history, o) => complete(q, { history, now: now34, ...o });
+    const yt34 = [V('https://www.youtube.com/watch?v=1', 2), V('https://www.youtube.com/feed/library', 4), V('https://young.example/', 1)];
+    check(C('you', yt34)?.text === 'youtube.com' && C('you', yt34)?.url === 'https://www.youtube.com/' && C('https://www.you', yt34)?.text === 'https://www.youtube.com' && C('youtube.com/fe', yt34)?.url === 'https://www.youtube.com/feed/library', 'completion: "you" → youtube.com, also after https://www., and pages after a "/"');
+    check(!C('youn', yt34) && !C('you', yt34, { isPrivate: true }) && !C('you tube', yt34) && !C('youtube.com', yt34) && C('yo', [], { bookmarks: [{ url: 'https://yoga.example/', title: '' }] })?.text === 'yoga.example', 'only for sites you really use or saved; never in a private window, or once you type a space');
+
+    const http34 = require('http');
+    const srv34 = http34.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>Page ' + req.url + '</title>'); });
+    await new Promise((r) => srv34.listen(0, '127.0.0.1', r));
+    const port34 = srv34.address().port;
+    for (let i = 0; i < 4; i++) library.visit(`http://localhost:${port34}/`, 'Quokka home');
+    library.visit(`http://localhost:${port34}/quokka-facts`, 'Quokka <b>facts</b>');
+    for (const x of ['https://www.google.com/search?q=quokka+smile', 'https://www.google.com/search?q=Quokka+smile&hl=en']) library.visit(x, 'quokka smile - Google Search');
+    const t34 = tabs.create();
+    await ready(t34);
+
+    // The same steps in both places: the address bar, and the new tab's search bar.
+    const places = [
+      { name: 'address bar', wc: () => ui.webContents, list: 'addressList', field: "document.getElementById('address')", box: "document.getElementById('suggest')" },
+      { name: 'new tab', wc: () => t34.view.webContents, list: 'qList', field: "document.getElementById('q')", box: "document.getElementById('qSuggest')" },
+    ];
+    for (const pl of places) {
+      const wc = pl.wc();
+      const ev = (c) => wc.executeJavaScript(c);
+      const key = (keyCode, modifiers = []) => { wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers }); if (keyCode.length === 1) wc.sendInputEvent({ type: 'char', keyCode, modifiers }); wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers }); };
+      const state = () => ev(`({ v: ${pl.field}.value, a: ${pl.field}.selectionStart, b: ${pl.field}.selectionEnd, typed: ${pl.list}.typed, sel: ${pl.list}.sel, kinds: ${pl.list}.rows.map((r) => r.kind), text: ${pl.list}.rows.map((r) => r.text || r.title), hidden: ${pl.box}.hidden })`);
+      // Wait for a state instead of a fixed time; the last one seen goes into the message.
+      let s;
+      const sees = async (test) => until(async () => { s = await state(); return test(s); }, 4000);
+      const start = async (text) => { wc.focus(); await ev(`${pl.field}.blur(); ${pl.field}.focus(); ${pl.field}.value = ''; 0`); for (const c of text) key(c); };
+
+      await start('local');
+      check(await sees((x) => x.v === `localhost:${port34}` && x.a === 5 && x.b === x.v.length) && s.kinds[0] === 'go', `${pl.name}: typing "local" finishes a site you use a lot, with the added part selected (${s.v})`);
+      key('h');
+      check(await sees((x) => x.typed === 'localh' && x.v === `localhost:${port34}` && x.a === 6), `${pl.name}: typing on keeps going`);
+      key('Backspace');
+      check(await sees((x) => x.v === 'localh' && x.typed === 'localh') && s.kinds[0] === 'search', `${pl.name}: Backspace removes the added part, and it stays away`);
+
+      await start('quokka');
+      check(await sees((x) => x.typed === 'quokka' && x.kinds.includes('past') && x.kinds.includes('history')), `${pl.name}: your page and your past search are listed`);
+      const html = await ev(`${pl.box}.innerHTML`);
+      check(/<b>Quokka<\/b> &lt;<b>|<b>Quokka<\/b> &lt;b&gt;facts/.test(html) && !/<b>facts<\/b>/.test(html), `${pl.name}: the letters you typed stand out, and page titles can't add their own code`);
+      await capture(wc, path.join(dir, `88-list-${pl.list}.png`));
+      key('Down'); key('Down');
+      const text = s.text[2];
+      check(await sees((x) => x.sel === 2 && x.v !== 'quokka' && x.v.length > 3) && s.typed === 'quokka', `${pl.name}: the down arrow puts the row in the field, ready to edit (${s.v}; row: ${text})`);
+      key('Escape');
+      check(await sees((x) => x.sel === 0 && x.v === 'quokka' && !x.hidden), `${pl.name}: Esc brings back what you typed`);
+      key('Escape');
+      check(await sees((x) => x.hidden), `${pl.name}: and a second Esc closes the list`);
+    }
+
+    // × forgets: the search goes everywhere, for good.
+    const un = (c) => t34.view.webContents.executeJavaScript(c);
+    const typeQ = async (text) => { t34.view.webContents.focus(); await un(`$('q').focus(); $('q').value = ${JSON.stringify(text)}; $('q').dispatchEvent(new Event('input')); 0`); return until(() => un(`qList.found.length > 0 || qList.rows.length > 0`)); };
+    await typeQ('quokka');
+    await until(() => un("qList.rows.some((r) => r.kind === 'past')"));
+    await un("document.querySelector('#qSuggest .sg-past [data-forget]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })); 0");
+    check(await until(async () => !library.history.some((h) => /q=quokka/i.test(h.url)) && !(await un("qList.rows.some((r) => r.kind === 'past')"))), '× on a past search removes every trace of it from history, and the row goes');
+    check(await un("!$('qSuggest').hidden && $('q').value === 'quokka'") && library.history.some((h) => h.url.endsWith('/quokka-facts')), 'the list stays open, and other pages are kept');
+
+    // New tab: Ask mode has no list; Enter and picking work.
+    await un("document.querySelector('#modeToggle [data-mode=ask]').click(); 0");
+    await un("$('q').dispatchEvent(new Event('input')); 0");
+    check(await un("$('qSuggest').hidden"), 'in Ask mode there are no suggestions');
+    await un("document.querySelector('#modeToggle [data-mode=search]').click(); 0");
+    await typeQ('localhost:' + port34 + '/quokka-f');
+    await un("$('search').requestSubmit(); 0");
+    check(await until(() => t34.url.endsWith('/quokka-f')), 'Enter on the new tab opens the address you typed');
+    tabs.close(t34.id);
+
+    // A private window: no trace of your history in its new tab either.
+    const pw34 = openWindow({ isPrivate: true });
+    await until(() => pw34.tabs.active);
+    const pt = pw34.tabs.active;
+    await until(() => pt.view && !pt.view.webContents.isLoading());
+    const pr = await pt.view.webContents.executeJavaScript("window.burrowPage.suggest('quokka').then((r) => r.rows.map((x) => x.kind).concat(r.complete ? ['complete'] : []))");
+    check(pr.length === 0, "a private window's new tab gets nothing from your history (" + pr.join() + ')');
+    pw34.win.close();
+    srv34.close();
     }
 
     if (section('windows')) {

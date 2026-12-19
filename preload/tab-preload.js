@@ -12,6 +12,9 @@ if (location.protocol === 'burrow:') {
     readerArticle: (key) => ipcRenderer.invoke('page:reader', String(key || '')),
     // New tab: the one stat line. Weekly report page: its numbers.
     statLine: () => ipcRenderer.invoke('page:statline'),
+    suggest: (q) => ipcRenderer.invoke('page:suggest', String(q || '')),
+    suggestPick: (row) => ipcRenderer.send('page:suggest-pick', row),
+    suggestForget: (row) => ipcRenderer.invoke('page:suggest-forget', row),
     mochiInfo: () => ipcRenderer.invoke('page:mochi-info'),
     mochiAction: (action) => ipcRenderer.send('page:mochi', String(action || '')),
     report: (offset) => ipcRenderer.invoke('page:report', Number(offset) || 0),

@@ -20,7 +20,7 @@ const { Updates } = require('./updates');
 const SignIn = require('./signin');
 const Changelog = require('../shared/changelog');
 const Reader = require('./reader');
-const { suggest } = require('./suggest');
+const { suggest, complete, searchIn } = require('./suggest');
 const { BurrowWindow } = require('./window');
 const { Tabs } = require('./tabs');
 const { NEWTAB, ENGINES, toUrl } = require('./url');
@@ -485,6 +485,21 @@ const winOfPage = (wc) => [...windows].find((w) => w.ownsPage(wc));
 // A message from one of Burrow's own pages (or only from the one named): its window, else null.
 const burrowPage = (e, name = '') => (e.sender.getURL().startsWith('burrow://' + name) && winOfPage(e.sender)) || null;
 
+// ---------------- Suggestions (address bar and new tab) ----------------
+// Everything from this computer (suggest.js). Private windows only see their own tabs.
+function suggestions(w, q) {
+  const from = { history: library.history, bookmarks: library.bookmarks, isPrivate: w.isPrivate };
+  return { rows: suggest(q, { ...from, tabs: w.allTabs().filter((t) => t.url && !t.active) }), complete: complete(q, from) };
+}
+// The × on a suggestion: forget that page, or every results page of that search.
+function forgetSuggestion(row) {
+  if (row?.kind === 'history') library.removeHistory(String(row.url || ''));
+  else if (row?.kind === 'past') {
+    const text = String(row.text || '').toLowerCase();
+    library.history.filter((h) => searchIn(h.url).toLowerCase() === text).forEach((h) => library.removeHistory(h.url));
+  }
+}
+
 // ---------------- Messages from each window's interface ----------------
 function registerIpc() {
   // Only Burrow's own interface may send these; each goes to the window it came from.
@@ -727,11 +742,8 @@ function registerIpc() {
   });
   handle('lib:bookmarks', (_w, q) => library.searchBookmarks(String(q || '')));
   handle('lib:history', (_w, q) => library.searchHistory(String(q || '')));
-  // Address bar: everything from this computer (suggest.js). Private windows only see their own tabs.
-  handle('suggest', (w, q) => suggest(q, {
-    history: library.history, bookmarks: library.bookmarks, isPrivate: w.isPrivate,
-    tabs: w.allTabs().filter((t) => t.url && !t.active),
-  }));
+  handle('suggest', suggestions);
+  handle('suggest:forget', (_w, row) => forgetSuggestion(row));
   handle('lib:suggest', (_w, q) => library.suggest(String(q || '')));
 
   on('dl:open', (w, id) => w.downloads.open(id));
@@ -924,6 +936,18 @@ function registerIpc() {
   ipcMain.on('page:report-action', (e, action) => {
     const w = burrowPage(e, 'report');
     if (w && action === 'settings') w.send('open-panel', 'settings');
+  });
+  // The new tab's search bar: the same suggestions as the address bar.
+  ipcMain.handle('page:suggest', (e, q) => { const w = burrowPage(e, 'newtab'); return w ? suggestions(w, q) : null; });
+  ipcMain.handle('page:suggest-forget', (e, row) => { if (burrowPage(e, 'newtab')) forgetSuggestion(row); });
+  ipcMain.on('page:suggest-pick', (e, row) => {
+    const w = burrowPage(e, 'newtab');
+    if (!w || !row) return;
+    if (row.kind === 'tab') w.tabs.activate(Number(row.id));
+    else if (row.kind === 'answer') {
+      clipboard.writeText(String(row.value || '').slice(0, 1000));
+      w.toasts.show({ text: `Copied ${row.value}`, kind: 'success' });
+    } else w.tabs.navigateFrom(e.sender, String(row.url || row.text || ''));
   });
   ipcMain.on('page:navigate', (e, text) => {
     const w = burrowPage(e);

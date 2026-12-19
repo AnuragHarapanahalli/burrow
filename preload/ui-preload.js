@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('burrow', {
   readClipboard: () => ipcRenderer.invoke('clip:read'),
   copy: send('clip:write'),
   suggest: (q) => ipcRenderer.invoke('suggest', q),
+  forgetSuggestion: (row) => ipcRenderer.invoke('suggest:forget', row),
   perms: {
     onAsk: listen('perm-ask'),
     onDone: listen('perm-done'),

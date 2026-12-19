@@ -1,0 +1,20 @@
+/* The suggestion list under the address bar and the new tab's search bar (shared/suggest-box.js). */
+.suggest { position: absolute; background: var(--bg); border: var(--rule); box-shadow: var(--float-shadow); font-size: 13px; }
+.suggest[hidden] { display: none; }
+.suggest .sg {
+  display: grid; grid-template-columns: 64px 1fr auto; gap: 8px; align-items: center;
+  padding: 7px 12px; border-bottom: var(--hair); cursor: pointer;
+}
+.suggest .sg:last-child { border-bottom: 0; }
+.suggest .sg:hover:not(.sel) { background: var(--hover); }
+.suggest .sg .kind { color: var(--muted); white-space: nowrap; }
+.suggest .sg .main { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggest .sg .main .u { color: var(--muted); margin-left: 8px; }
+.suggest .sg-ask .kind { color: var(--accent-ink); }
+.suggest .sg.sel { background: var(--sel-bg); color: var(--sel-fg); }
+.suggest .sg.sel .kind, .suggest .sg.sel .u { color: var(--accent); }
+:root[data-look="soft"] .suggest .sg.sel :is(.kind, .u) { color: var(--accent-ink); }
+/* × removes a page or search from your history */
+.suggest .x { width: 22px; height: 22px; margin: -2px -4px -2px 0; font-size: 15px; line-height: 1; opacity: 0; color: inherit; border-radius: var(--r-s); }
+.suggest .sg:hover .x, .suggest .sg.sel .x { opacity: .75; }
+.suggest .sg .x:hover { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }

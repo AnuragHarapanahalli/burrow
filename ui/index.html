@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="burrow://app/ui/base.css">
   <link rel="stylesheet" href="burrow://app/ui/ui.css">
   <link rel="stylesheet" href="burrow://app/ui/panel.css">
+  <link rel="stylesheet" href="burrow://app/ui/suggest.css">
 </head>
 <body>
   <div id="chrome">
@@ -43,7 +44,7 @@
         <span class="sec-chip pixel" id="secChip" hidden title="This page doesn't use HTTPS. Don't type passwords or card numbers here.">NOT SECURE</span>
         <span class="addr-field">
           <input id="address" spellcheck="false" placeholder="Search or type a URL" aria-label="Address and search bar"
-            role="combobox" aria-controls="suggest" aria-expanded="false" aria-autocomplete="list">
+            role="combobox" aria-controls="suggest" aria-expanded="false" aria-autocomplete="both">
           <span class="addr-view" id="addrView" aria-hidden="true" hidden></span>
         </span>
         <button type="button" class="addr-chip" id="pipBtn" hidden title="Picture in picture: pop the video out" aria-label="Picture in picture">
@@ -445,6 +446,7 @@
   <script src="burrow://app/shared/theme.js"></script>
   <script src="burrow://app/shared/mochi.js"></script>
   <script src="burrow://app/shared/ai.js"></script>
+  <script src="burrow://app/shared/suggest-box.js"></script>
   <script src="burrow://app/ui/ui.js"></script>
   <script src="burrow://app/ui/overlay.js"></script>
   <script src="burrow://app/ui/panel.js"></script>

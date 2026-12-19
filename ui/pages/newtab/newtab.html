@@ -5,6 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' burrow:; style-src 'self' burrow: 'unsafe-inline'; img-src 'self' burrow: data:">
   <title>New tab</title>
   <link rel="stylesheet" href="burrow://app/ui/base.css">
+  <link rel="stylesheet" href="burrow://app/ui/suggest.css">
   <link rel="stylesheet" href="newtab.css">
 </head>
 <body>
@@ -18,8 +19,10 @@
           <button type="button" data-mode="search" role="radio" aria-checked="true">Search</button>
           <button type="button" data-mode="ask" role="radio" aria-checked="false">Ask</button>
         </div>
-        <input id="q" spellcheck="false" placeholder="Search or type a URL" aria-label="Search or type a URL" autofocus>
+        <input id="q" spellcheck="false" placeholder="Search or type a URL" aria-label="Search or type a URL" autofocus
+          role="combobox" aria-controls="qSuggest" aria-expanded="false" aria-autocomplete="both">
         <span class="pixel hint" id="qHint">ENTER</span>
+        <div class="suggest" id="qSuggest" hidden role="listbox" aria-label="Suggestions"></div>
       </form>
       <div class="links-row">
         <nav class="links" id="links" aria-label="Quick links"></nav>
@@ -94,6 +97,7 @@
   <script src="burrow://app/shared/theme.js"></script>
   <script src="burrow://app/shared/mochi.js"></script>
   <script src="burrow://app/shared/ai.js"></script>
+  <script src="burrow://app/shared/suggest-box.js"></script>
   <script src="newtab.js"></script>
   <script src="quicklinks.js"></script>
   <script src="bugreport.js"></script>

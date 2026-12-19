@@ -60,18 +60,36 @@ $('modeToggle').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');
   if (!b) return;
   setMode(b.dataset.mode, true);
+  qList.close();
   $('q').focus();
 });
 $('q').addEventListener('input', () => {
   if (!$('q').value.trim()) modePinned = false;
   autoMode();
 });
+// Suggestions as you type, the same list as the address bar's. In Ask mode there are none.
+const qList = new SuggestBox({
+  input: $('q'),
+  box: $('qSuggest'),
+  ask: (q) => window.burrowPage.suggest(q),
+  typedRows: (q) => (looksLikeUrl(q) ? [{ kind: 'go', text: q }] : [{ kind: 'search', text: q }, { kind: 'ask', text: q }]),
+  names: () => ({
+    engine: prefsNow?.engines.find((e) => e.id === prefsNow.searchEngine)?.name || 'the web',
+    ai: prefsNow?.aiProviders.find((p) => p.id === prefsNow.aiProvider)?.name || 'AI',
+  }),
+  forget: (row) => window.burrowPage.suggestForget(row),
+  off: () => mode === 'ask',
+  show() { $('qSuggest').hidden = false; $('q').setAttribute('aria-expanded', 'true'); },
+  hide() { $('qSuggest').hidden = true; $('q').setAttribute('aria-expanded', 'false'); },
+  onPick: (row) => (row.kind === 'ask' ? window.burrowPage.ask(row.text) : window.burrowPage.suggestPick(row)),
+});
+$('q').addEventListener('blur', () => qList.close());
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) qList.close(); });
 $('search').addEventListener('submit', (e) => {
   e.preventDefault();
   const q = $('q').value.trim();
   if (!q) return;
-  if (mode === 'ask') window.burrowPage.ask(q);
-  else window.burrowPage.navigate(q);
+  if (mode === 'ask') window.burrowPage.ask(q); else qList.pick();
 });
 
 // ---------- Mochi ----------
