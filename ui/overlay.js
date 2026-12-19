@@ -197,9 +197,17 @@ wsMenu.addEventListener('keydown', (e) => {
 });
 
 // =============== Address bar + suggestions ===============
-let suggestions = [];   // [{ kind, url, title }]; the first rows are always "what you typed"
+let suggestions = [];   // [{ kind, … }]; the first row is always "what you typed", so Enter does that
 let sel = 0;
-let suggestTimer;
+let found = [];         // the matches from main/suggest.js for the last letters you typed
+let suggestAsk = 0;     // ignore answers that arrive after you typed on, or left the address bar
+function clearSuggest() { suggestAsk++; suggestions = []; found = []; }
+// What you typed, then a quick answer if there is one, then the matches.
+function suggestRows(q) {
+  const typed = typedRows(q);
+  const answer = found.filter((r) => r.kind === 'answer' && r.text === q);
+  return [typed[0], ...answer, ...typed.slice(1), ...found.filter((r) => r.kind !== 'answer')];
+}
 const looksLikeUrl = (s) => /^(https?:\/\/|localhost|burrow:\/\/)/i.test(s) || (!/\s/.test(s) && /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(s));
 const aiName = () => {
   const p = UI.theme?.prefs;
@@ -227,12 +235,14 @@ function renderSuggest() {
   suggestBox.style.top = (r.bottom + 4) + 'px';
   suggestBox.style.width = r.width + 'px';
   suggestBox.innerHTML = suggestions.map((s, i) => {
-    const kind = { go: 'GO', search: 'FIND', ask: 'ASK', bookmark: '&#9733; SAVED', history: 'PAST' }[s.kind];
+    const kind = { go: 'GO', search: 'FIND', ask: 'ASK', bookmark: '&#9733; SAVED', history: 'PAST', past: 'FIND', tab: 'TAB', site: 'SITE', answer: '=' }[s.kind];
     let main;
     if (s.kind === 'go') main = `Go to <b>${esc(s.text)}</b>`;
     else if (s.kind === 'search') main = `Search ${esc(engineName())} for <b>${esc(s.text)}</b>`;
     else if (s.kind === 'ask') main = `Ask ${esc(aiName())}: <b>${esc(s.text)}</b>`;
-    else main = `${esc(s.title)}<span class="u">${esc(s.url.replace(/^https?:\/\/(www\.)?/, ''))}</span>`;
+    else if (s.kind === 'past') main = `${esc(s.text)}<span class="u">you searched this before</span>`;
+    else if (s.kind === 'answer') main = `<b>${esc(s.value)}</b><span class="u">click to copy</span>`;
+    else main = `${s.kind === 'tab' ? 'Switch to ' : ''}${esc(s.title)}<span class="u">${esc(s.url.replace(/^https?:\/\/(www\.)?/, ''))}</span>`;
     return `<div class="sg sg-${s.kind}${i === sel ? ' sel' : ''}" role="option" aria-selected="${i === sel}" data-i="${i}">
       <span class="kind pixel">${kind}</span><span class="main">${main}</span></div>`;
   }).join('');
@@ -242,41 +252,44 @@ function renderSuggest() {
 
 address.addEventListener('input', () => {
   const q = address.value.trim();
-  clearTimeout(suggestTimer);
-  if (!q) { suggestions = []; renderSuggest(); return; }
-  // Show the typed rows straight away; add bookmarks/history a moment later.
-  suggestions = typedRows(q);
+  if (!q) { clearSuggest(); renderSuggest(); return; }
+  // What you typed shows at once. The last matches stay for the few milliseconds the new ones take,
+  // so the list doesn't jump.
+  const ask = ++suggestAsk;
   sel = 0;
+  suggestions = suggestRows(q);
   renderSuggest();
-  suggestTimer = setTimeout(async () => {
-    const found = (await B.library.suggest(q)) || [];
-    if (address.value.trim() !== q) return; // you kept typing
-    suggestions = [...typedRows(q), ...found];
+  B.suggest(q).then((rows) => {
+    if (ask !== suggestAsk) return; // you typed on, or left
+    found = rows || [];
+    suggestions = suggestRows(q);
     renderSuggest();
-  }, 70);
+  });
 });
 
 function go(i = sel) {
   const q = address.value.trim();
   const s = suggestions[i] || typedRows(q)[0];
-  suggestions = [];
+  clearSuggest();
   hideOverlay();
   UI.editing = false;
   address.blur();
   if (!q && !s?.url) return;
   if (s?.kind === 'ask') B.ask(s.text, false);
+  else if (s?.kind === 'tab') B.tabs.activate(s.id);
+  else if (s?.kind === 'answer') { B.copy(s.value); toast(`Copied ${s.value}`, { kind: 'success' }); }
   else B.tabs.navigate(s?.url || s?.text || q);
 }
 
 address.addEventListener('focus', () => { UI.editing = true; renderToolbar(); address.select(); });
 address.addEventListener('blur', () => {
   UI.editing = false;
-  suggestions = [];
+  clearSuggest();
   if (!suggestBox.hidden) hideOverlay();
   renderToolbar();
 });
 address.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { suggestions = []; hideOverlay(); UI.editing = false; renderToolbar(); address.blur(); return; }
+  if (e.key === 'Escape') { clearSuggest(); hideOverlay(); UI.editing = false; renderToolbar(); address.blur(); return; }
   if (!suggestions.length) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();

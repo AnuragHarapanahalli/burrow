@@ -527,6 +527,14 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - Your first `npm run release` created **two** v0.2.0 releases: electron-builder uploads the installer and the portable copy at the same time, and when no release exists yet both uploads create one. `latest.yml` (needed for auto-update) didn't arrive.
 - Fix: `npm run release` now runs `scripts/release.js`, which creates the one release first (or stops if there are duplicates), then builds and uploads into it, and finally checks that all four files are there (installer, blockmap, portable, latest.yml).
 
+**2026-12-19 — Suggestions step 1: the part that always works (v0.3.3)**
+- `main/suggest.js` picks the rows, all from this computer: open tabs, bookmarks, history, past searches (read from results-page addresses, search engines only), well-known sites (`main/popular.js`) and quick answers (`main/answers.js`, a small parser; nothing typed is run as code). How well a page matches counts first, then how often and how recently you visit.
+- Enter always does what you typed. A quick answer is the second row, so "24/7" or "9/11" still searches.
+- Private windows only get their own tabs, well-known sites and quick answers.
+- The site list is 383 hand-picked sites, not thousands: big public lists are full of ad servers, adult sites and look-alikes. Every one was checked for a working secure address; 14 need "www." (a few, like TikTok, can't be reached from this network).
+- Speed: about 10 ms with 5,000 pages of history. The history is read once, 3 seconds after start, so the first letter is quick too.
+- Ctrl+K still uses the older `library.suggest`. Self-test: new `v033` part (18 checks).
+
 **2026-12-19 — Code cleanup from an audit (no visible changes)**
 - New `shared/util.js`: one copy of the small helpers that were repeated across the app (`esc`, `pad`, `siteHost`, `fullHost`, `dayKey`). The main process requires it; the interface and Burrow's pages load it first, as globals.
 - One guard for messages from Burrow's own pages (`burrowPage` in main.js); one `takeOff` for closing a tab or pulling it out; dead code and unused exports removed; imports at the top of each file.

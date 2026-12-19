@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('burrow', {
   stripMenu: { open: send('window:strip-menu'), onOpen: listen('strip-menu') },
   otherWindows: () => ipcRenderer.invoke('windows:others'),
   readClipboard: () => ipcRenderer.invoke('clip:read'),
+  copy: send('clip:write'),
+  suggest: (q) => ipcRenderer.invoke('suggest', q),
   perms: {
     onAsk: listen('perm-ask'),
     onDone: listen('perm-done'),

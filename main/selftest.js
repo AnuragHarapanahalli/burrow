@@ -2445,6 +2445,81 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     setTheme({ look: 'soft', mode: 'light' });
     }
 
+    if (section('v033')) {
+    // ================= v0.3.3: suggestions that always work (all from this computer) =================
+    const { answer } = require('./answers');
+    const { clipboard } = require('electron');
+    const { suggest, searchIn } = require('./suggest');
+    const POPULAR = require('./popular');
+    const wrong = [];
+    for (const [q, want] of [['45*12', '540'], ['45 x 12', '540'], ['(2+3)*4', '20'], ['15% of 240', '36'], ['0.1+0.2', '0.3'], ['2^10', '1024'], ['7-10', '-3'], ['1,00,000*2', '200000'], ['5 km in miles', '3.10686 mi'], ['100 f to c', '37.7778 °C'], ['6 feet in cm', '182.88 cm'], ['2 hours in minutes', '120 min'],
+      ['42', ''], ['1/0', ''], ['2026-12-19', ''], ['98765-43210', ''], ['covid-19', ''], ['iphone 15', ''], ['5 km in kg', ''], ['flights to goa', ''], ['process.exit()', ''], ['(2+3', '']]) if (answer(q) !== want) wrong.push(`${q} → ${answer(q)}`);
+    check(!wrong.length, 'quick answers: sums and units are right; dates, phone numbers and ordinary words are left alone' + (wrong.length ? ' (' + wrong.join('; ') + ')' : ''));
+    check(searchIn('https://www.google.com/search?q=dsa+sheet&sca_esv=1') === 'dsa sheet' && searchIn('https://duckduckgo.com/?q=cats&ia=web') === 'cats' && searchIn('https://github.com/search?q=burrow') === '', 'past searches are read from results pages (search engines only)');
+    check(POPULAR.length > 300 && POPULAR.every(([h, n]) => /^[a-z0-9.-]+\.[a-z]+$/.test(h) && n) && new Set(POPULAR.map((p) => p[0])).size === POPULAR.length, `the built-in list has ${POPULAR.length} well-known sites`);
+
+    const now33 = Date.now();
+    const H = (url, title, visits, days) => ({ url, title, visits, last: now33 - days * 864e5 });
+    const yt = 'https://www.youtube.com/';
+    const hist = [H('https://example.com/young', 'Young people', 1, 200), H('https://www.youtube.com/watch?v=1', 'Young Sheldon clip', 1, 40), H(yt, 'YouTube', 60, 0.1), H('https://www.google.com/search?q=dsa+sheet+striver&x=1', 'dsa sheet striver - Google Search', 2, 3), H('https://www.google.com/search?q=DSA+sheet+striver', 'x', 1, 1), H('https://takeuforward.org/dsa/sheet', 'Striver A2Z DSA Sheet', 12, 1)];
+    const S = (q, o) => suggest(q, { history: hist, now: now33, ...o });
+    check(S('you')[0].url === yt && S('you').findIndex((r) => r.url.includes('example.com')) > 0, 'the site you visit most, whose name starts with what you typed, comes first');
+    const d = S('dsa');
+    check(d.filter((r) => r.kind === 'past').length === 1 && d.some((r) => r.kind === 'past' && /^dsa sheet striver$/i.test(r.text)) && !d.some((r) => (r.url || '').includes('google.com/search')), 'a past search is suggested once, as its words (not its long address)');
+    check(S('you', { tabs: [{ id: 7, title: 'YouTube', url: yt }] })[0].kind === 'tab' && S('you', { tabs: [{ id: 7, title: 'YouTube', url: yt }] }).filter((r) => r.url === yt).length === 1, 'a page that is already open says "switch to tab", and is listed once');
+    check(suggest('git', {})[0]?.url === 'https://github.com/', 'with no history at all, "git" still suggests GitHub');
+    const p = S('young', { isPrivate: true, bookmarks: [{ url: 'https://young.example/', title: 'Young' }] }).concat(S('dsa', { isPrivate: true }));
+    check(!p.some((r) => ['history', 'bookmark', 'past'].includes(r.kind)), 'a private window never suggests your history, bookmarks or past searches');
+    check(S('zzqqy').length === 0 && S('').length === 0 && S('%%%').length === 0 && S('x'.repeat(5000)).length === 0, 'nonsense, empty and very long text are fine');
+    // Speed with a full history (5,000 pages). Best of three, so something else busy on the computer doesn't fail it.
+    const big = Array.from({ length: 5000 }, (_, i) => H(`https://site${i % 700}.example.com/path/${i}/some-long-page-name?ref=${i}`, `Page number ${i} about something interesting`, i % 9, i % 300));
+    suggest('warm', { history: big });
+    const speed = Math.max(...['s', 'site1', 'page 12', 'about some', 'nothing here'].map((q) => Math.min(...[1, 2, 3].map(() => { const t = performance.now(); suggest(q, { history: big }); return performance.now() - t; }))));
+    check(speed < 50, `with 5,000 pages of history, suggestions take under 50 ms (slowest: ${speed.toFixed(1)} ms)`);
+
+    // --- In the address bar ---
+    const http33 = require('http');
+    const srv33 = http33.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>Burrow test ' + req.url + '</title>'); });
+    await new Promise((r) => srv33.listen(0, '127.0.0.1', r));
+    const base33 = 'http://127.0.0.1:' + srv33.address().port;
+    const other33 = tabs.create(base33 + '/zebra-notes');
+    await ready(other33, 'zebra');
+    const t33 = tabs.create();
+    await ready(t33);
+    library.visit('https://www.google.com/search?q=zebra+crossing+rules', 'zebra crossing rules - Google Search');
+    ui.webContents.focus();
+    const type33 = (text) => js(`(() => { address.focus(); address.value = ${JSON.stringify(text)}; address.dispatchEvent(new Event('input')); return document.querySelectorAll('#suggest .sg').length; })()`);
+    const rows33 = () => js("suggestions.map((s) => s.kind + ':' + (s.value || s.text || s.title))");
+    await type33('zebra');
+    check(await until(async () => (await rows33()).join().includes('tab:Burrow test /zebra-notes')) && (await rows33()).includes('past:zebra crossing rules'), 'typing shows your open tab and your past search: ' + (await rows33()).join(', '));
+    check((await rows33())[0] === 'search:zebra' && await js('sel') === 0, 'Enter still does what you typed: the first row is the search');
+    await shot('86-suggestions');
+    // Keys in quick succession: the list must end up right for the last one.
+    for (const x of ['g', 'gi', 'git', 'gith', 'githu', 'github']) type33(x);
+    check(await until(async () => (await rows33()).includes('site:GitHub') || (await rows33()).some((r) => /github/i.test(r) && !r.startsWith('search') && !r.startsWith('ask'))) && (await rows33())[0] === 'search:github', 'typing fast ends with the suggestions for what you typed last');
+    const pickRow = (test) => js(`(() => { const i = suggestions.findIndex((s) => ${test}); document.querySelector('#suggest [data-i="' + i + '"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); return i; })()`);
+    await type33('zebra');
+    await until(async () => (await rows33()).join().includes('tab:'));
+    await pickRow("s.kind === 'tab'");
+    check(await until(() => tabs.activeId === other33.id), 'picking "Switch to tab" goes to that tab');
+    await wait(200);
+    check(await js("document.getElementById('suggest').hidden"), 'and the list stays closed');
+    tabs.activate(t33.id);
+    await type33('45*12');
+    await until(async () => (await rows33()).includes('answer:540'));
+    await shot('87-quick-answer');
+    const copied = [];
+    const realWrite = clipboard.writeText;
+    clipboard.writeText = (x) => { copied.push(x); }; // (don't touch your real clipboard)
+    await pickRow("s.kind === 'answer'");
+    check(await until(() => copied[0] === '540' && mainWin.toasts.log.includes('Copied 540')), 'picking a quick answer copies it');
+    clipboard.writeText = realWrite;
+    check(tabs.active.id === t33.id && tabs.active.url.startsWith('burrow://newtab'), 'without leaving the page');
+    tabs.close(other33.id);
+    tabs.close(t33.id);
+    srv33.close();
+    }
+
     if (section('windows')) {
     // ================= Windows + dragging tabs =================
     const tabCenters = () => js("[...document.querySelectorAll('#tabs .tab:not(.closing)')].map((t) => [t, t.getBoundingClientRect()]).map(([t, r]) => ({ id: +t.dataset.id, x: r.left + r.width / 2, y: r.top + r.height / 2 }))");

@@ -4,6 +4,16 @@
 (function (root) {
   const CHANGES = [
     {
+      version: '0.3.3',
+      title: 'Better suggestions',
+      new: [
+        'The address bar suggests more as you type: open tabs to switch to, searches you made before, and well-known sites, with your most-visited pages first.',
+        'Quick answers: type “45*12” or “5 km in miles” and pick the result to copy it.',
+      ],
+      fixed: ['Private windows no longer suggest your history and bookmarks in the address bar.'],
+      thanks: [],
+    },
+    {
       version: '0.3.2',
       title: 'Menus and highlights, fixed',
       new: [

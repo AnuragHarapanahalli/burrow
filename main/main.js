@@ -20,6 +20,7 @@ const { Updates } = require('./updates');
 const SignIn = require('./signin');
 const Changelog = require('../shared/changelog');
 const Reader = require('./reader');
+const { suggest } = require('./suggest');
 const { BurrowWindow } = require('./window');
 const { Tabs } = require('./tabs');
 const { NEWTAB, ENGINES, toUrl } = require('./url');
@@ -347,6 +348,7 @@ function startCare() {
     },
   });
   setTimeout(() => care.checkReminders(), 4000); // reminders that came due while Burrow was closed
+  setTimeout(() => suggest('a', { history: library.history }), 3000); // read the history once now, so the first letter you type is quick
 }
 
 // ---------------- Import from other browsers ----------------
@@ -516,6 +518,7 @@ function registerIpc() {
   on('whatsnew:show', (w) => { const prev = Changelog.CHANGES[1]?.version || '0.0.0'; showWhatsNew(prev, app.getVersion(), w) || showWhatsNew('0.0.0', app.getVersion(), w); });
   // Clipboard text for Burrow's own text boxes (Paste in the right-click menu). Websites can't read it.
   handle('clip:read', () => clipboard.readText());
+  on('clip:write', (_w, text) => clipboard.writeText(String(text || '').slice(0, 1000)));
   // Site permissions: the bar's answer, and Settings → Site permissions
   on('perm:answer', (_w, id, allow) => perms.answer(Number(id), !!allow));
   handle('perm:list', () => perms.list());
@@ -724,6 +727,11 @@ function registerIpc() {
   });
   handle('lib:bookmarks', (_w, q) => library.searchBookmarks(String(q || '')));
   handle('lib:history', (_w, q) => library.searchHistory(String(q || '')));
+  // Address bar: everything from this computer (suggest.js). Private windows only see their own tabs.
+  handle('suggest', (w, q) => suggest(q, {
+    history: library.history, bookmarks: library.bookmarks, isPrivate: w.isPrivate,
+    tabs: w.allTabs().filter((t) => t.url && !t.active),
+  }));
   handle('lib:suggest', (_w, q) => library.suggest(String(q || '')));
 
   on('dl:open', (w, id) => w.downloads.open(id));
