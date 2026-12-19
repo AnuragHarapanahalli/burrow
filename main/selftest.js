@@ -2344,7 +2344,8 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     const labels = () => js("[...document.querySelectorAll('#ctxMenu > .cm-cell > .cm-item .cm-label')].map((x) => x.textContent)");
 
     // --- Move to window → New window, with the window's only tab (real mouse) ---
-    while (tabs.tabs.length > 1) tabs.close(tabs.tabs[tabs.tabs.length - 1].id, { keepWindow: true });
+    // (A fixed list, not "until one is left": an emptied workspace gets a new tab, so that might never end.)
+    for (const t of tabs.tabs.filter((x) => x !== tabs.active)) tabs.close(t.id, { keepWindow: true });
     const only = tabs.active;
     await ready(only);
     const onlyWc = only.view.webContents;
@@ -2397,6 +2398,7 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     check(await until(() => js("!document.getElementById('sidebar').hidden")), 'Show tabs at the side works');
     await stripPick('Show tabs at the top');
     check(await until(() => js("document.getElementById('sidebar').hidden")), 'and back to the top');
+    setPrefs({ tabsMode: 'auto' }); // (the default, for the parts after this one)
     await stripPick('Maximise');
     check(await until(() => mainWin.win.isMaximized()), 'Maximise works');
     mainWin.openStripMenu(cp.x, cp.y);

@@ -532,6 +532,7 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - **Right-clicking the empty tab strip** showed Windows' title-bar menu (Restore, Move, Size…), because Windows treats that area as the title bar. Burrow now shows its own menu there, including minimise / maximise / close. Windows' menu is still there with Alt+Space.
 - **Mochi's menu** has a line at the bottom saying what the highlighted item does (also read out by screen readers). Mouse and keyboard now share one highlight (two rows could be lit before), and the menu is a rounded card in Soft paper.
 - Self-test: new `v032` part for just these.
+- The full self-test then froze in that part. The test closed tabs "until one is left", but an emptied workspace gets a new tab, so with two workspaces it could go on forever. It now closes a fixed list. The test runner also stops a test by itself when nothing is reported for 60 seconds, and says where it was stuck.
 
 **2026-12-19 — Submenus cut off in Soft paper (v0.3.2)**
 - Soft paper's menu rule had `overflow: hidden` (for the rounded corners). That clipped every submenu that opens to the side, and stopped the bookmarks and split-view menus from scrolling. Removed.

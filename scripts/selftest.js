@@ -23,21 +23,38 @@ const child = spawn(electron, ['.'], {
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let buf = '';
+let pass = 0, fail = 0, last = 'starting up';
+// No check takes a minute: if nothing is reported for that long, a test is stuck. Stop it and say where.
+const STUCK_MS = 60000;
+let stuck = null;
+const alive = () => {
+  clearTimeout(stuck);
+  stuck = setTimeout(() => {
+    fail++;
+    console.log(`STUCK: nothing happened for ${STUCK_MS / 1000}s, so the test was stopped. Last thing reported: ${last}`);
+    child.kill();
+  }, STUCK_MS);
+};
+alive();
 child.stdout.on('data', (d) => {
   buf += d;
   const lines = buf.split(/\r?\n/);
   buf = lines.pop();
   for (const line of lines) {
     const m = line.match(/^\[selftest\] (.*)$/);
-    if (m && !m[1].startsWith('PASS')) console.log(m[1]); // sections, timings, failures
+    if (!m) continue;
+    alive();
+    last = m[1];
+    if (last.startsWith('PASS')) { pass++; continue; }
+    if (/^(FAIL|ERROR)/.test(last)) fail++;
+    console.log(last); // sections, timings, failures
   }
 });
 child.stderr.resume();
-child.on('exit', () => {
-  let log = '';
-  try { log = fs.readFileSync(path.join(out, 'log.txt'), 'utf8'); } catch { /* crashed before writing */ }
-  const pass = (log.match(/^PASS/gm) || []).length;
-  const fail = (log.match(/^(FAIL|ERROR)/gm) || []).length;
+child.on('close', () => {
+  clearTimeout(stuck);
+  const finished = fs.existsSync(path.join(out, 'log.txt')); // written at the very end
+  if (!finished) console.log(`Stopped before the end. Last thing reported: ${last}`);
   console.log(`\n${pass} passed, ${fail} failed (${Math.round((Date.now() - t0) / 1000)}s). Screenshots + log: ${out}`);
-  process.exit(fail || !log ? 1 : 0);
+  process.exit(fail || !finished ? 1 : 0);
 });
