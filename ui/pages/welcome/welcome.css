@@ -124,7 +124,10 @@ button.card[aria-checked="true"] .h { color: var(--accent); }
 /* Mochi step */
 .mochi-cards .card { display: flex; flex-direction: column; gap: 6px; }
 .mochi-cards .h { line-height: 1.45; }
-.mochi-set { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 18px; }
+.mochi-set { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin-top: 18px; }
 .ms-row { display: flex; align-items: center; gap: 12px; }
 .ms-row .pixel { font-size: 11px; color: var(--muted); }
-.ms-row select { height: 34px; border: 1px solid var(--fg); background: var(--surface); color: var(--fg); font: inherit; padding: 0 8px; }
+/* The toggle and the menu side by side, the same height. */
+.ms-row .seg { margin: 0; }
+.ms-row .seg button { height: 36px; padding: 0 16px; font-size: 14px; }
+.ms-row select { height: 40px; border: 1px solid var(--fg); background: var(--surface); color: var(--fg); font: inherit; padding: 0 8px; }

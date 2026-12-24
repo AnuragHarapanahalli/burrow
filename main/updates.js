@@ -49,7 +49,9 @@ class Updates {
   }
 
   install() {
-    if (this.updater && this.state.status === 'ready') this.updater.quitAndInstall();
+    // Silently (no installer window), then Burrow opens again on the new version. (Quitting normally
+    // already installs silently; this is the "Restart" button.)
+    if (this.updater && this.state.status === 'ready') this.updater.quitAndInstall(true, true);
   }
 }
 

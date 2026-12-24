@@ -587,6 +587,15 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     await wjs("document.querySelector('#eyeSeg [data-eyes=\"0\"]').click()");
     await wjs("document.getElementById('bedSel').value = '23:00'; document.getElementById('bedSel').dispatchEvent(new Event('change'))");
     check(await until(() => store.get('eyeBreaks') === 0 && store.get('bedtime') === '23:00'), 'eye breaks and bedtime can be set right in the tour');
+    const row = await wjs("(() => { const a = document.querySelector('#eyeSeg').getBoundingClientRect(), b = document.getElementById('bedSel').getBoundingClientRect(); return { a: [a.top, a.height], b: [b.top, b.height] }; })()");
+    check(Math.abs((row.a[0] + row.a[1] / 2) - (row.b[0] + row.b[1] / 2)) <= 1 && Math.abs(row.a[1] - row.b[1]) <= 2, 'the eye-break toggle and the bedtime menu line up (' + JSON.stringify(row) + ')');
+    // The chosen option must stand out from the others (it was hard to see in dark Soft paper): compare the
+    // pixels on screen, next to the left edge of each option (away from the text).
+    await wait(300); // (the colour fades in)
+    const spots = await wjs("[...document.querySelectorAll('#eyeSeg button')].map((b) => { const r = b.getBoundingClientRect(); return { on: b.getAttribute('aria-checked') === 'true', x: Math.round(r.left + 6), y: Math.round(r.top + r.height / 2) }; })");
+    const light = async (p) => { const px = (await wt.view.webContents.capturePage({ x: p.x, y: p.y, width: 1, height: 1 })).toBitmap(); return 0.0722 * px[0] + 0.7152 * px[1] + 0.2126 * px[2]; };
+    const seg = Math.abs((await light(spots.find((p) => p.on))) - (await light(spots.find((p) => !p.on))));
+    check(seg > 14, 'the chosen eye-break option stands out from the other (' + seg.toFixed(1) + ' levels lighter or darker)');
     await shot('17e-welcome-mochi', true);
     await wjs("document.getElementById('next').click()");
     check(await until(async () => (await wjs("document.querySelectorAll('#keys .key').length") === 10)), 'the shortcuts step lists ten (incl. right-click menus)');
@@ -1930,6 +1939,27 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     await r1.view.webContents.executeJavaScript("document.getElementById('bubble').hidden = true; openMochiMenu()");
     await wait(500);
     await save(r1.view.webContents, 'new-tab-mochi-menu');
+    // The address bar's suggestions (the top of the window: tab strip, toolbar and the list)
+    for (let i = 0; i < 6; i++) library.visit('https://github.com/', 'GitHub');
+    library.visit('https://github.com/AnuragHarapanahalli/burrow', 'Burrow: a calm browser with Mochi');
+    library.visit('https://www.google.com/search?q=github+actions+cache', 'github actions cache - Google Search');
+    const r2 = tabs.create('https://docs.github.com/', { activate: false, asleep: true, title: 'GitHub Docs' });
+    ui.webContents.focus();
+    await js("address.focus(); address.value = 'git'; address.dispatchEvent(new Event('input')); 0");
+    await until(() => js("addressList.rows.length > 4"));
+    await wait(400);
+    const top = await js("Math.ceil(document.getElementById('suggest').getBoundingClientRect().bottom + 14)");
+    fs.writeFileSync(path.join(out, 'address-suggestions.png'), (await ui.webContents.capturePage({ x: 0, y: 0, width: (await js('innerWidth')), height: top })).toPNG());
+    note('    saved address-suggestions.png');
+    await js('addressList.close(); address.blur(); 0');
+    tabs.close(r2.id);
+    // The same new tab in Classic, for the "two looks" picture
+    setTheme({ look: 'classic' });
+    await wait(700);
+    await r1.view.webContents.executeJavaScript("closeMochiMenu(); document.getElementById('bubble').hidden = true; 0");
+    await save(r1.view.webContents, 'new-tab-classic');
+    setTheme({ look: 'soft' });
+    await wait(500);
     // The Burrow gate for a site that's used up its time
     const focus = getFocus();
     focus.limits['youtube.com'] = 30;

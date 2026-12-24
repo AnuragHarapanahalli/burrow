@@ -1,8 +1,18 @@
 // What changed in each version — shown in the "What's new" popup the first time Burrow opens after an
-// update (newest first). Add an entry here before each release (npm version patch → git push --follow-tags).
+// update (newest first). Add an entry here before each release (npm version x.y.z → git push origin main vx.y.z).
 //   thanks: testers to credit in that version's popup, e.g. { name: 'Priya', for: 'found the fullscreen bug' }
 (function (root) {
   const CHANGES = [
+    {
+      version: '0.3.4',
+      title: 'Quieter updates',
+      new: ['Updating no longer shows an installer window: press Restart and Burrow closes, updates and opens again by itself.'],
+      fixed: [
+        'In the welcome tour, the eye-break and bedtime settings line up.',
+        'In dark Soft paper, the option you picked in a toggle (like Light / Dark / System) is easy to see.',
+      ],
+      thanks: [],
+    },
     {
       version: '0.3.3',
       title: 'Better suggestions',

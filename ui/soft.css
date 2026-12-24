@@ -141,6 +141,8 @@
 :root[data-look="soft"] :is(.seg, .ai-seg, .mode-seg, .lf-seg) button[aria-checked="true"] {
   background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgb(60 40 20 / .16); font-weight: 600;
 }
+/* In the dark, the chosen option needs to stand out from the track more than a shadow can show. */
+:root[data-look="soft"][data-mode="dark"] :is(.seg, .ai-seg, .mode-seg, .lf-seg) button[aria-checked="true"] { background: color-mix(in srgb, var(--fg) 20%, var(--surface)); }
 :root[data-look="soft"] .swatches .chip { border-radius: var(--r-m); }
 :root[data-look="soft"] .swatches button[aria-checked="true"] .chip { border: 2px solid var(--fg); }
 :root[data-look="soft"] .bubble { border: var(--hair); border-radius: var(--r-l); }
@@ -167,7 +169,7 @@
 :root[data-look="soft"] .ai-actions .pick[aria-pressed="true"] { background: var(--surface); color: var(--accent-ink); border-color: var(--accent-ink); }
 :root[data-look="soft"] .ai-actions .signin { border-color: var(--accent); }
 :root[data-look="soft"] :is(.swatches .chip, kbd, .ms-row select) { border-radius: var(--r-s); }
-:root[data-look="soft"] .ms-row select { border-color: var(--line); }
+:root[data-look="soft"] .ms-row select { border-color: var(--line); height: 42px; } /* (the soft toggle has 3 px of padding round it) */
 :root[data-look="soft"] .nav .next, :root[data-look="soft"] .nav .back { border-radius: var(--r-m); }
 /* The tour's step list: rounded rows with a little room, no lines between them. */
 :root[data-look="soft"] .steps ol { border-top: var(--hair); padding: 8px 0; }

@@ -293,6 +293,7 @@ Presets: Signal red (default), Tomato, Klein, Matcha, Plum, Teal, Amber, Graphit
 | Quick answers in the address bar (sums, unit conversions); pick to copy | ✅ done (tested) |
 | Addresses finish themselves (sites you use a lot); arrow keys, Esc, × to remove from history | ✅ done (tested with real key presses) |
 | The same suggestions on the new tab's search bar | ✅ done (tested) |
+| Updates install silently on "Restart" (no installer window), then Burrow reopens | ✅ done (v0.3.4) |
 | Suggestions from your search engine (step 3) | planned |
 
 ---
@@ -545,6 +546,12 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 **2026-11-18 — First release (v0.2.0) and a release fix**
 - Your first `npm run release` created **two** v0.2.0 releases: electron-builder uploads the installer and the portable copy at the same time, and when no release exists yet both uploads create one. `latest.yml` (needed for auto-update) didn't arrive.
 - Fix: `npm run release` now runs `scripts/release.js`, which creates the one release first (or stops if there are duplicates), then builds and uploads into it, and finally checks that all four files are there (installer, blockmap, portable, latest.yml).
+
+**2026-12-24 — Quieter updates, tour alignment, README (v0.3.4)**
+- **Updates:** "Restart" used to run the installer in its plain Windows window (`quitAndInstall()`). Now `quitAndInstall(true, true)`: silent (`/S`), and Burrow opens again by itself (`--force-run`). Quitting normally already installed silently. The installer window now only appears on a first install; making that one look better needs a different installer style (later).
+- **Welcome tour, Mochi step:** the eye-break toggle and the bedtime menu now line up (same height, same centre; the toggle had a bottom gap meant for its own line). In dark Soft paper the chosen option of every toggle was hard to tell apart; it is now clearly lighter. Both have self-test checks; the toggle one compares real pixels on screen.
+- **README** rewritten for everything up to 0.3.4 (suggestions, two looks, Undo, silent updates, current release steps), with screenshots regenerated in Soft paper by `npm test -- readme`, plus two new ones (the address bar's suggestions, the Classic look).
+- 0.3.3 was released before these; their notes are in a new 0.3.4 entry.
 
 **2026-12-24 — Journal brought up to date**
 - The progress log had every change, but the reference sections had fallen behind. Updated: the file map (8 files were missing), the feature list (everything since 0.3.0), known issues (the Google sign-in note still described the old Firefox disguise; the "next" line pointed at 0.2.0), and the roadmap (auto-updates have worked since 0.2.0).
