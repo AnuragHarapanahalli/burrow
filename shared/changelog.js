@@ -4,6 +4,16 @@
 (function (root) {
   const CHANGES = [
     {
+      version: '0.3.5',
+      title: 'Suggestions from your search engine',
+      new: [
+        'As you type, your search engine suggests searches too (“weath” → “weather tomorrow”), below your own matches.',
+        'For that, your search engine gets what you type before you press Enter: only the words, no cookies, nothing from your history. Never in private windows, for web addresses or for questions to your AI. Turn it off in Settings → Search engine.',
+      ],
+      fixed: [],
+      thanks: [],
+    },
+    {
       version: '0.3.4',
       title: 'Quieter updates',
       new: ['Updating no longer shows an installer window: press Restart and Burrow closes, updates and opens again by itself.'],

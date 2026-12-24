@@ -14,6 +14,8 @@ if (location.protocol === 'burrow:') {
     statLine: () => ipcRenderer.invoke('page:statline'),
     suggest: (q) => ipcRenderer.invoke('page:suggest', String(q || '')),
     suggestPick: (row) => ipcRenderer.send('page:suggest-pick', row),
+    suggestMore: (q) => ipcRenderer.invoke('page:suggest-more', String(q || '')),
+    suggestWarm: () => ipcRenderer.send('page:suggest-warm'),
     suggestForget: (row) => ipcRenderer.invoke('page:suggest-forget', row),
     mochiInfo: () => ipcRenderer.invoke('page:mochi-info'),
     mochiAction: (action) => ipcRenderer.send('page:mochi', String(action || '')),

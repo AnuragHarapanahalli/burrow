@@ -78,12 +78,14 @@ const qList = new SuggestBox({
     ai: prefsNow?.aiProviders.find((p) => p.id === prefsNow.aiProvider)?.name || 'AI',
   }),
   forget: (row) => window.burrowPage.suggestForget(row),
+  more: (q) => window.burrowPage.suggestMore(q),
   off: () => mode === 'ask',
   show() { $('qSuggest').hidden = false; $('q').setAttribute('aria-expanded', 'true'); },
   hide() { $('qSuggest').hidden = true; $('q').setAttribute('aria-expanded', 'false'); },
   onPick: (row) => (row.kind === 'ask' ? window.burrowPage.ask(row.text) : window.burrowPage.suggestPick(row)),
 });
 $('q').addEventListener('blur', () => qList.close());
+$('q').addEventListener('focus', () => window.burrowPage.suggestWarm?.()); // (a connection only: nothing is sent)
 $('q').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) qList.close(); });
 $('search').addEventListener('submit', (e) => {
   e.preventDefault();

@@ -294,7 +294,7 @@ Presets: Signal red (default), Tomato, Klein, Matcha, Plum, Teal, Amber, Graphit
 | Addresses finish themselves (sites you use a lot); arrow keys, Esc, × to remove from history | ✅ done (tested with real key presses) |
 | The same suggestions on the new tab's search bar | ✅ done (tested) |
 | Updates install silently on "Restart" (no installer window), then Burrow reopens | ✅ done (v0.3.4) |
-| Suggestions from your search engine (step 3) | planned |
+| Suggestions from your search engine (step 3), all six engines; a switch in Settings → Search engine | ✅ done (tested against a fake engine: slow, offline, nonsense, failures) |
 
 ---
 
@@ -324,6 +324,7 @@ WOAHDAMN/
 │  ├─ suggest.js          address-bar suggestions from this computer: ranking, past searches, open tabs; finishing addresses
 │  ├─ answers.js          quick answers in the address bar: sums and unit conversions (a small parser, nothing is run)
 │  ├─ popular.js          the built-in list of well-known sites (hand-picked, 383)
+│  ├─ remote-suggest.js   your search engine's suggestions: the only part that leaves the computer (rules at the top)
 │  ├─ signin.js           Google sign-in: the "Chrome pieces" / Electron-identity methods, spotting Google's refusal
 │  ├─ downloads.js        saves downloads to your Downloads folder, tracks progress (downloads.json)
 │  ├─ selftest.js         developer-only: drives Burrow and saves screenshots (BURROW_SELFTEST=<folder>)
@@ -547,6 +548,13 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - Your first `npm run release` created **two** v0.2.0 releases: electron-builder uploads the installer and the portable copy at the same time, and when no release exists yet both uploads create one. `latest.yml` (needed for auto-update) didn't arrive.
 - Fix: `npm run release` now runs `scripts/release.js`, which creates the one release first (or stops if there are duplicates), then builds and uploads into it, and finally checks that all four files are there (installer, blockmap, portable, latest.yml).
 
+**2026-12-24 — Suggestions steps 3 and 4: your search engine's phrases (v0.3.5)**
+- `main/remote-suggest.js` asks your chosen engine. All six work, in the same `["typed", ["phrase", …]]` form: Bing and Startpage just needed other addresses than the ones tried on 2026-12-19 (`api.bing.com/osjson.aspx`, `startpage.com/osuggestions`).
+- **What is sent:** only the words, only to your engine, over a session of its own (in memory, `credentials: 'omit'`: no cookies, so nothing ties it to your accounts; no referrer). **Never:** in private windows, with the switch off, for web addresses, for questions going to your AI, or in the new tab's Ask mode. On by default; Settings → Search engine has the switch, and the 0.3.5 "What's new" says so.
+- **Never in the way:** asked 150 ms after you stop typing (typing "zebra" fast = one request); the answer is waited for at most 1 s; 3 failures in a row → that engine is left alone for 5 minutes; phrases go below your own rows so the one you're on never moves; anything that isn't a clean list of short phrases is ignored.
+- **Speed:** measured from here, once connected the engines answer in 80–320 ms, but the very first request took up to 2.5 s (finding the server, setting up encryption). So clicking into a search field now opens the connection ahead of time, without sending anything: the self-test checks the fake engine sees a connection and zero requests.
+- Self-test: new `v035` part (24 checks) with a fake engine that is fine, slow, offline, sends a web page, the wrong shape, a huge answer or an error, and tries to set a cookie.
+
 **2026-12-24 — Quieter updates, tour alignment, README (v0.3.4)**
 - **Updates:** "Restart" used to run the installer in its plain Windows window (`quitAndInstall()`). Now `quitAndInstall(true, true)`: silent (`/S`), and Burrow opens again by itself (`--force-run`). Quitting normally already installed silently. The installer window now only appears on a first install; making that one look better needs a different installer style (later).
 - **Welcome tour, Mochi step:** the eye-break toggle and the bedtime menu now line up (same height, same centre; the toggle had a bottom gap meant for its own line). In dark Soft paper the chosen option of every toggle was hard to tell apart; it is now clearly lighter. Both have self-test checks; the toggle one compares real pixels on screen.
@@ -625,9 +633,9 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - Picture-in-picture only finds videos on the page itself, not inside embedded frames (e.g. a YouTube video embedded on another site).
 - Google sign-in works because Google accepts Burrow with the "Chrome pieces"; Google changes its checks, so it could refuse again. Burrow then offers another method, and Ctrl+K can switch.
 - Ctrl+K still uses the older history suggestions (`library.suggest`), not the new ranking.
-- Suggestions from search engines (step 3): Bing answered with nothing and Startpage redirected when checked on 2026-12-19; those two may stay "from this computer only".
+- Search engines may limit Burrow's suggestion requests (Brave answered "429 too many requests" after a day of testing). Burrow then pauses that engine for 5 minutes; your own suggestions are unaffected.
 - The built-in site list is checked by hand: a few sites (TikTok, AliExpress, National Geographic) couldn't be reached from India when checked.
-- **Next:** suggestions step 3 (your search engine's phrases), then gestures and tester badges (phase 16), the Burrow adventure (phase 17).
+- **Next:** Ctrl+K on the new suggestion ranking, then gestures and tester badges (phase 16), the Burrow adventure (phase 17).
 - Installers are **unsigned**: the first install shows "Windows protected your PC" (More info → Run anyway). Signing (SignPath or Microsoft Store) can be added later.
 - Updates only work in the installed copy; the portable .exe has to be replaced by hand.
 - Night mode's page tint is a see-through layer on top of each page; a few sites with unusual layering may show it slightly differently.
@@ -655,7 +663,7 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 | 13 | Mochi, fun: offline game, carrots + outfits, reading time + idle life, bedtime wind-down | ✅ done |
 | 14 | Polish, accessibility, site permissions, clear data, default browser, crash page, installer + auto-update | ✅ done |
 | 15 | v0.3.0: "Soft paper" design system + UX fundamentals (tokens, restyle, Classic kept as a choice, honest address bar, informative tabs, loading bar, undo toasts, status colours, two voices, density) | ✅ done (release: `npm version minor`) |
-| 16 | v0.3.x: search suggestions (steps 1–2 done, step 3 next), touchpad + mouse gestures, tester badges | in progress |
+| 16 | v0.3.x: search suggestions (done), touchpad + mouse gestures, tester badges | in progress |
 | 17 | v0.4.0: the Burrow adventure (Game Boy-style, our own game) | planned |
 | 18 | v0.5.x: tab groups + pinned, ad & tracker blocker, screenshots, send to phone (QR), file converter + shrinker, "What are you here for?", endless-scroll nudge, focus schedule | planned |
 | 19 | Password manager + password import | later |

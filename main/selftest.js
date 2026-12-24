@@ -12,7 +12,7 @@ async function until(fn, ms = 4000) {
   return !!(await fn());
 }
 
-async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, store, dir, mainWin, openWindow, windows, session, getNotes, sweepSleep, getFocus, getStats, statLine, getCare, getFun, getPerms, getUpdates, linkFromArgs, clearData, showWhatsNew, checkWhatsNew }) {
+async function run({ remoteSuggestFor, app, ui, tabs, library, downloads, setTheme, setPrefs, store, dir, mainWin, openWindow, windows, session, getNotes, sweepSleep, getFocus, getStats, statLine, getCare, getFun, getPerms, getUpdates, linkFromArgs, clearData, showWhatsNew, checkWhatsNew }) {
   fs.mkdirSync(dir, { recursive: true });
   const log = [];
   let failures = 0;
@@ -2654,6 +2654,143 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     check(pr.length === 0, "a private window's new tab gets nothing from your history (" + pr.join() + ')');
     pw34.win.close();
     srv34.close();
+    }
+
+    if (section('v035')) {
+    // ================= v0.3.5: your search engine's suggestions, tested against a fake one =================
+    const { RemoteSuggest, phrasesFrom, ENDPOINTS } = require('./remote-suggest');
+    check(Object.keys(ENDPOINTS).sort().join() === 'bing,brave,duckduckgo,ecosia,google,startpage', 'every search engine Burrow offers has a suggestion address');
+    // The fake engine. /ok answers; /slow takes 3 s; /html, /object, /junk, /huge answer nonsense; it
+    // also notes every request (address and headers) and tries to set a cookie.
+    const hits = [];
+    const http35 = require('http');
+    const srv35 = http35.createServer((req, res) => {
+      const u = new URL(req.url, 'http://x');
+      hits.push({ path: u.pathname, q: u.searchParams.get('q'), params: [...u.searchParams.keys()], cookie: req.headers.cookie || '', referer: req.headers.referer || '' });
+      const q = u.searchParams.get('q') || '';
+      const send = (body, type = 'application/json') => { res.writeHead(200, { 'content-type': type, 'set-cookie': 'track=you; Path=/' }); res.end(body); };
+      if (u.pathname === '/ok') send(JSON.stringify([q, [q + ' facts', q + ' pictures', q.toUpperCase() + ' Facts', 'x'.repeat(500), 7, '<img src=x onerror=alert(1)>', q + ' near me']]));
+      else if (u.pathname === '/slow') setTimeout(() => send(JSON.stringify([q, [q + ' slow']])), 3000);
+      else if (u.pathname === '/html') send('<!doctype html><title>Sorry</title>', 'text/html');
+      else if (u.pathname === '/object') send(JSON.stringify({ suggestions: ['a', 'b'] }));
+      else if (u.pathname === '/junk') send(JSON.stringify([q, 'not a list']));
+      else if (u.pathname === '/huge') send(JSON.stringify([q, Array.from({ length: 20000 }, (_, i) => q + ' ' + i)]));
+      else { res.writeHead(500); res.end('oops'); }
+    });
+    await new Promise((r) => srv35.listen(0, '127.0.0.1', r));
+    const base35 = 'http://127.0.0.1:' + srv35.address().port;
+    let conns = 0;
+    srv35.on('connection', () => { conns++; });
+    const closed = await new Promise((r) => { const s = http35.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+
+    // --- The fetching part on its own ---
+    let clock = Date.now();
+    const ses35 = require('electron').session.fromPartition('burrow-suggest-test');
+    const R = new RemoteSuggest({ fetch: (url, opts) => ses35.fetch(url, opts), now: () => clock });
+    const via = (p) => { R.endpoints.google = base35 + p + '?q='; return R.get('google', 'zebra'); };
+    const got = await via('/ok');
+    check(JSON.stringify(got) === JSON.stringify(['zebra facts', 'zebra pictures', 'zebra near me']), 'works: phrases are read, with repeats, overlong text, numbers and anything like code left out (' + got.join(' | ') + ')');
+    await via('/ok');
+    const [h1, h2] = hits.slice(-2);
+    check(h1.q === 'zebra' && h1.params.join() === 'q' && !h2.cookie && !h1.referer && !h2.referer, 'only what you typed is sent; no cookies come back, even after the engine sets one; no address of where you are');
+    let t = Date.now();
+    const slow = await via('/slow');
+    const waited = Date.now() - t;
+    check(slow.length === 0 && waited < 1500, `slow: Burrow stops waiting after 1 second (${waited} ms)`);
+    R.reset();
+    R.endpoints.google = `http://127.0.0.1:${closed}/ok?q=`;
+    t = Date.now();
+    const off = await R.get('google', 'zebra');
+    check(off.length === 0 && Date.now() - t < 1500, 'offline: nothing, quickly');
+    R.reset();
+    const nonsense = [];
+    for (const p of ['/html', '/object', '/junk', '/huge', '/error']) { nonsense.push((await via(p)).length); R.reset(); }
+    check(nonsense.every((n) => n === 0), 'nonsense (a web page, the wrong shape, a huge answer, an error) shows nothing: ' + nonsense.join());
+    check(phrasesFrom(JSON.stringify(['q', ['a\u0000b', ' fine  phrase ', 'FINE phrase']]))?.join() === 'fine phrase', 'phrases are tidied, with hidden control characters dropped');
+    // Three failures → that engine is left alone for 5 minutes.
+    R.reset();
+    for (let i = 0; i < 3; i++) await via('/error');
+    const before = hits.length;
+    const paused = await via('/ok');
+    check(paused.length === 0 && hits.length === before && R.paused('google'), 'after 3 failures in a row, Burrow stops asking that engine (nothing is sent)');
+    clock += 5 * 60e3 + 1000;
+    check((await via('/ok')).length === 3, 'and tries again 5 minutes later');
+
+    // --- In the address bar and on the new tab (the fake engine standing in for Google) ---
+    const real = remoteSuggestFor();
+    real.reset();
+    real.endpoints.google = base35 + '/ok?q=';
+    setPrefs({ searchEngine: 'google', askMode: 'smart' });
+    // Clicking into the address bar opens a connection to the engine, and sends nothing.
+    const c0 = conns, r0 = hits.length;
+    ui.webContents.focus();
+    await js("address.blur(); address.focus(); 0");
+    check(await until(() => conns > c0, 3000) && hits.length === r0, `clicking into the address bar connects to the engine ahead of time, sending nothing (${conns - c0} connection, ${hits.length - r0} requests)`);
+    await js('address.blur(); 0');
+    const asked = () => hits.filter((h) => h.path === '/ok').length;
+    ui.webContents.focus();
+    const typeA = (text) => js(`(() => { address.focus(); address.value = ${JSON.stringify(text)}; address.dispatchEvent(new Event('input')); return 0; })()`);
+    const rowsA = () => js("addressList.rows.map((r) => r.kind + ':' + (r.text || r.title))");
+    library.visit('https://zebra.example/', 'Zebra wiki'); // (one match of your own, for the phrases to come after)
+    let n0 = asked();
+    // Typing fast: one question, for the last thing typed.
+    for (const x of ['z', 'ze', 'zeb', 'zebr', 'zebra']) await typeA(x);
+    check(await until(async () => (await rowsA()).includes('phrase:zebra facts')), 'the engine\'s phrases appear in the address bar: ' + (await rowsA()).join(', '));
+    await wait(300);
+    check(asked() - n0 === 1 && hits.filter((h) => h.path === '/ok').pop().q === 'zebra', `typing fast asks once, for what you typed last (${asked() - n0} request)`);
+    const rows = await rowsA();
+    check(rows.includes('history:Zebra wiki') && rows.indexOf('phrase:zebra facts') > rows.indexOf('history:Zebra wiki') && rows.slice(rows.findIndex((r) => r.startsWith('phrase'))).every((r) => r.startsWith('phrase')), 'they come after your own matches');
+    await shot('89-engine-suggestions');
+    // Your own rows show at once, without waiting for a slow engine; the row you're on doesn't move.
+    real.endpoints.google = base35 + '/slow?q=';
+    t = Date.now();
+    await typeA('quokka');
+    const local = await rowsA();
+    check(local[0] === 'search:quokka' && Date.now() - t < 300, 'with a slow engine, your own suggestions are there at once');
+    await js("addressList.onKey(new KeyboardEvent('keydown', { key: 'ArrowDown' })); 0");
+    await wait(1400);
+    check(await js('addressList.sel') === 1 && (await rowsA())[1] === local[1], 'and the row you moved to stays where it is');
+    real.reset();
+    real.endpoints.google = base35 + '/ok?q=';
+    // Nothing is sent for addresses, questions for your AI, with the switch off, or from private windows.
+    const silent = async (what, text) => { const n = asked(); await typeA(text); await wait(500); check(asked() === n, `nothing is sent for ${what}`); };
+    await silent('a web address', 'example.com/zebra');
+    await silent('a question for your AI', 'how do zebras sleep');
+    setPrefs({ suggestOnline: false });
+    await wait(100);
+    await silent('anything once Settings → Search engine → suggestions is off', 'zebra crossing');
+    setPrefs({ suggestOnline: true });
+    await js('addressList.close(); address.blur(); 0');
+    await js("openPanel('settings'); document.getElementById('suggestOnline').closest('details').open = true; 0");
+    await wait(300);
+    check(await js("document.getElementById('suggestOnline').checked && document.getElementById('suggestOnlineLabel').textContent === 'Suggestions from Google as you type'"), 'Settings → Search engine has the switch, named after your engine');
+    await js("document.getElementById('suggestOnline').click(); 0");
+    check(await until(() => store.get('suggestOnline') === false), 'and it works');
+    await js("document.getElementById('suggestOnline').click(); closePanel(); 0");
+    // New tab: phrases in Search mode, nothing in Ask mode.
+    const nt35 = tabs.create();
+    await ready(nt35);
+    const nq = (c) => nt35.view.webContents.executeJavaScript(c);
+    nt35.view.webContents.focus();
+    await nq("$('q').focus(); $('q').value = 'zebra'; $('q').dispatchEvent(new Event('input')); 0");
+    check(await until(() => nq("qList.rows.some((r) => r.kind === 'phrase')")), 'the new tab gets them too');
+    n0 = asked();
+    await nq("document.querySelector('#modeToggle [data-mode=ask]').click(); $('q').value = 'zebra stripes'; $('q').dispatchEvent(new Event('input')); 0");
+    await wait(500);
+    check(asked() === n0, 'but not in Ask mode');
+    tabs.close(nt35.id);
+    const pw35 = openWindow({ isPrivate: true });
+    await until(() => pw35.tabs.active && pw35.ui.webContents && !pw35.ui.webContents.isLoading());
+    n0 = asked();
+    const c1 = conns;
+    real.reset(); // (so warming isn't skipped as "done a moment ago")
+    await pw35.ui.webContents.executeJavaScript("window.burrow.suggestWarm(); document.getElementById('address').focus(); 0");
+    const pr = await pw35.ui.webContents.executeJavaScript("window.burrow.suggestMore('zebra')");
+    await wait(300);
+    check(asked() === n0 && pr.length === 0 && conns === c1, 'and never from a private window (not even a connection)');
+    pw35.win.close();
+    real.endpoints.google = require('./remote-suggest').ENDPOINTS.google;
+    srv35.close();
     }
 
     if (section('windows')) {

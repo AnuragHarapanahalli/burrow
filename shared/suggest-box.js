@@ -3,8 +3,10 @@
 // field, Esc brings back what you typed, × forgets a page or search. (Uses esc() from shared/util.js.)
 (function (root) {
   const bareUrl = (u) => String(u || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/^([^/?#]+)\/$/, '$1');
-  const LABEL = { go: 'GO', search: 'FIND', ask: 'ASK', bookmark: '&#9733; SAVED', history: 'PAST', past: 'FIND', tab: 'TAB', site: 'SITE', answer: '=' };
+  const LABEL = { go: 'GO', search: 'FIND', ask: 'ASK', bookmark: '&#9733; SAVED', history: 'PAST', past: 'FIND', tab: 'TAB', site: 'SITE', answer: '=', phrase: 'FIND' };
   const FORGET = ['history', 'past']; // rows that come from your history, so × can remove them
+  const MORE_WAIT_MS = 150;            // pause before asking the search engine
+  const MAX_ROWS = 12;
 
   // Text with the parts you typed in bold.
   function mark(text, typed) {
@@ -20,6 +22,7 @@
      * ask(q) → Promise<{ rows, complete }> (main/suggest.js) · typedRows(q): the rows for what you typed
      * onPick(row) · forget(row) → Promise · names() → { engine, ai }
      * show(), hide(): put the list on screen · off() → true when there should be no list (Ask mode)
+     * more(q) → Promise<[phrase]>: the search engine's suggestions, asked 150 ms after you stop typing
      */
     constructor(options) {
       Object.assign(this, { off: () => false }, options);
@@ -42,6 +45,9 @@
       this.sel = 0;
       this.found = [];      // the matches for what you typed
       this.complete = null; // { text, url }: "you" → youtube.com
+      clearTimeout(this.moreTimer);
+      this.moreSeq = (this.moreSeq || 0) + 1;
+      this.phrases = [];    // the search engine's suggestions for what you typed
     }
     close() { this.reset(); this.hide(); }
 
@@ -57,6 +63,20 @@
       this.setComplete(this.complete);
       this.build();
       this.load();
+      this.loadMore();
+    }
+    // The engine is asked only once you pause, and its phrases go below everything else, so the row
+    // you're about to pick never moves. A slow or failed answer just leaves the list as it is.
+    loadMore() {
+      clearTimeout(this.moreTimer);
+      if (!this.more) return;
+      const q = this.typed.trim();
+      const n = ++this.moreSeq;
+      this.moreTimer = setTimeout(() => this.more(q).then((list) => {
+        if (n !== this.moreSeq || this.box.hidden || this.typed.trim() !== q) return;
+        this.phrases = Array.isArray(list) ? list : [];
+        this.build();
+      }, () => {}), MORE_WAIT_MS);
     }
     load() {
       const n = ++this.seq;
@@ -83,8 +103,19 @@
       const typed = this.typedRows(q);
       if (this.complete) typed.unshift({ kind: 'go', text: bareUrl(this.complete.text), url: this.complete.url });
       const same = this.complete && bareUrl(this.complete.url);
-      this.rows = [typed[0], ...this.found.filter((r) => r.kind === 'answer' && r.text === q), ...typed.slice(1),
+      const rows = [typed[0], ...this.found.filter((r) => r.kind === 'answer' && r.text === q), ...typed.slice(1),
         ...this.found.filter((r) => r.kind !== 'answer' && !(same && r.kind !== 'tab' && bareUrl(r.url) === same))];
+      // The engine's phrases (only those that still fit what you typed), without repeating a row above.
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      const shown = new Set(rows.map((r) => String(r.text || '').toLowerCase()));
+      for (const p of this.phrases) {
+        if (rows.length >= MAX_ROWS) break;
+        const t = p.toLowerCase();
+        if (shown.has(t) || !words.every((w) => t.includes(w))) continue;
+        shown.add(t);
+        rows.push({ kind: 'phrase', text: p });
+      }
+      this.rows = rows;
       this.sel = Math.min(this.sel, this.rows.length - 1);
       this.render();
     }
@@ -98,6 +129,7 @@
         else if (r.kind === 'search') main = `Search ${esc(engine)} for <b>${esc(r.text)}</b>`;
         else if (r.kind === 'ask') main = `Ask ${esc(ai)}: <b>${esc(r.text)}</b>`;
         else if (r.kind === 'past') main = `${mark(r.text, typed)}<span class="u">you searched this before</span>`;
+        else if (r.kind === 'phrase') main = mark(r.text, typed);
         else if (r.kind === 'answer') main = `<b>${esc(r.value)}</b><span class="u">pick to copy</span>`;
         else main = `${r.kind === 'tab' ? 'Switch to ' : ''}${mark(r.title, typed)}<span class="u">${mark(bareUrl(r.url), typed)}</span>`;
         const x = FORGET.includes(r.kind) ? '<button type="button" class="x" data-forget tabindex="-1" title="Remove from history (Shift+Delete)" aria-label="Remove from history">&times;</button>' : '';

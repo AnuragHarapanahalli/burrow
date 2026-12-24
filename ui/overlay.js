@@ -224,6 +224,7 @@ const addressList = new SuggestBox({
   typedRows,
   names: () => ({ engine: engineName(), ai: aiName() }),
   forget: (row) => B.forgetSuggestion(row),
+  more: (q) => (askFirst(q) ? Promise.resolve([]) : B.suggestMore(q)),
   show() {
     const r = $('addressForm').getBoundingClientRect();
     suggestBox.style.left = r.left + 'px';
@@ -239,10 +240,11 @@ const addressList = new SuggestBox({
     if (row.kind === 'ask') B.ask(row.text, false);
     else if (row.kind === 'tab') B.tabs.activate(row.id);
     else if (row.kind === 'answer') { B.copy(row.value); toast(`Copied ${row.value}`, { kind: 'success' }); }
-    else B.tabs.navigate(row.url || row.text);
+    else B.tabs.navigate(row.url || row.text); // (a phrase is searched for)
   },
 });
 
+address.addEventListener('focus', () => B.suggestWarm()); // (a connection only: nothing is sent)
 address.addEventListener('focus', () => { UI.editing = true; renderToolbar(); address.select(); });
 address.addEventListener('blur', () => {
   UI.editing = false;

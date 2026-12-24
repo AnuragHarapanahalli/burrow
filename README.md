@@ -36,6 +36,7 @@
 
 **An address bar that knows you**
 - Suggestions straight from your computer, even offline: your most-visited pages first, **open tabs** to switch to, **searches you made before**, and well-known sites on day one
+- Plus your **search engine's own suggestions** below them (Google, Bing, DuckDuckGo, Brave, Ecosia or Startpage) — only the words you type, no cookies; never in private windows; one switch to turn it off
 - Addresses **finish themselves** for sites you use a lot (type "you", press Enter, you're on YouTube)
 - **Quick answers**: `45*12`, `15% of 240`, `5 km in miles` — pick the result to copy it
 - Arrow keys to edit a suggestion, Esc to go back, × to remove something from your history. The new tab's search bar works the same way
@@ -91,7 +92,7 @@ Burrow then **updates itself**: it checks when it starts and every 6 hours, down
 
 Prefer not to install? **Burrow-x.y.z-portable.exe** runs from anywhere (it doesn't update itself).
 
-Your data stays on your computer: history, bookmarks, notes and the weekly report are plain files in `%APPDATA%\Burrow`. Address bar suggestions come from those files too — nothing you type is sent anywhere until you press Enter.
+Your data stays on your computer: history, bookmarks, notes and the weekly report are plain files in `%APPDATA%\Burrow`. Address bar suggestions come from those files too. The one exception is your search engine's suggestions: for those, the words you type go to that engine as you type (no cookies, nothing else) — turn it off in Settings → Search engine.
 
 ## Building it yourself
 

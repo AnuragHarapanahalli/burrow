@@ -9,6 +9,7 @@ const SETTINGS_DEFAULTS = {
   tabsMode: 'auto', // 'auto' (top, sidebar beyond 8 tabs) | 'top' | 'side'
   session: null,
   searchEngine: 'google',
+  suggestOnline: true,   // the search engine's own suggestions as you type (Settings → Search engine)
   searchChosen: false,   // the user hasn't picked an engine yet (new tab asks once)
   bookmarksBar: true,
   onboarded: false,

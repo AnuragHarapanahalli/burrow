@@ -207,6 +207,8 @@ function renderSettingsPane() {
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const preset = presets.find((p) => p.hex === settings.seed);
   $('sumEngine').textContent = prefs.engines.find((e) => e.id === prefs.searchEngine)?.name || '';
+  $('suggestOnline').checked = prefs.suggestOnline !== false;
+  $('suggestOnlineLabel').textContent = `Suggestions from ${prefs.engines.find((e) => e.id === prefs.searchEngine)?.name || 'your search engine'} as you type`;
   $('aiList').innerHTML = prefs.aiProviders.map((p) => `
     <button class="engine" role="radio" aria-checked="${p.id === prefs.aiProvider}" data-ai="${p.id}">
       <span class="radio" aria-hidden="true"></span><span class="en-name">${esc(p.name)}</span>
@@ -377,6 +379,7 @@ $('aiList').addEventListener('click', (e) => {
 });
 $('askSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-ask]'); if (b) B.setPrefs({ askMode: b.dataset.ask }); });
 
+$('suggestOnline').addEventListener('change', (e) => B.setPrefs({ suggestOnline: e.target.checked }));
 $('modeSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) B.theme.set({ mode: b.dataset.mode }); });
 $('lookSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-look]'); if (b) B.theme.set({ look: b.dataset.look }); });
 $('densitySeg').addEventListener('click', (e) => { const b = e.target.closest('[data-density]'); if (b) B.theme.set({ density: b.dataset.density }); });

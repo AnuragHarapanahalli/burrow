@@ -21,6 +21,8 @@ const SignIn = require('./signin');
 const Changelog = require('../shared/changelog');
 const Reader = require('./reader');
 const { suggest, complete, searchIn } = require('./suggest');
+const { RemoteSuggest } = require('./remote-suggest');
+const { looksLikeUrl } = require('../shared/util');
 const { BurrowWindow } = require('./window');
 const { Tabs } = require('./tabs');
 const { NEWTAB, ENGINES, toUrl } = require('./url');
@@ -180,6 +182,7 @@ function themePayload(isPrivate = false) {
     nightTint: store.get('nightTint') !== false,
     nightMode: night,
     reportOn: store.get('reportOn') !== false,
+    suggestOnline: store.get('suggestOnline') !== false,
     engines: Object.entries(ENGINES).map(([id, e]) => ({ id, name: e.name, host: siteHost(e.url) })),
   };
   return { settings, tokens, presets: Theme.PRESETS, prefs, isPrivate };
@@ -210,6 +213,7 @@ function setPrefs(patch) {
   if (patch?.aiProvider) everyWindow((w) => w.onAIProviderChange?.());
   if (['lively', 'quiet', 'off'].includes(patch?.mochiMode)) store.set('mochiMode', patch.mochiMode);
   if (typeof patch?.reportOn === 'boolean') store.set('reportOn', patch.reportOn);
+  if (typeof patch?.suggestOnline === 'boolean') store.set('suggestOnline', patch.suggestOnline);
   if ([0, 20, 30, 45].includes(patch?.eyeBreaks)) store.set('eyeBreaks', patch.eyeBreaks);
   if (typeof patch?.bedtime === 'string' && (patch.bedtime === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(patch.bedtime))) store.set('bedtime', patch.bedtime);
   if (typeof patch?.nightTint === 'boolean') { store.set('nightTint', patch.nightTint); setNight(!!store.get('nightMode')); }
@@ -491,6 +495,30 @@ function suggestions(w, q) {
   const from = { history: library.history, bookmarks: library.bookmarks, isPrivate: w.isPrivate };
   return { rows: suggest(q, { ...from, tabs: w.allTabs().filter((t) => t.url && !t.active) }), complete: complete(q, from) };
 }
+// Your search engine's suggestions (remote-suggest.js), over a connection of their own: an in-memory
+// session that never sends cookies, so they can't be tied to your accounts or your browsing.
+let remote = null;
+function remoteSuggest() {
+  if (!remote) {
+    const ses = session.fromPartition('burrow-suggest');
+    ses.setUserAgent(app.userAgentFallback);
+    remote = new RemoteSuggest({ fetch: (url, opts) => ses.fetch(url, opts), preconnect: (url) => ses.preconnect({ url, numSockets: 1 }) });
+  }
+  return remote;
+}
+const onlineOn = (w) => !w.isPrivate && store.get('suggestOnline') !== false;
+// Only what you typed, only to your engine, and never: in a private window, with the switch off,
+// for a web address, or for a question that is going to your AI.
+function mayAskOnline(w, q) {
+  const text = String(q || '').trim();
+  if (!onlineOn(w) || text.length < 2 || text.length > 100) return false;
+  if (looksLikeUrl(text) || /^[a-z][a-z0-9+.-]*:/i.test(text)) return false;
+  const ask = store.get('askMode') || 'smart';
+  return !(ask === 'ai' || (ask === 'smart' && AI.isQuestion(text)));
+}
+async function moreSuggestions(w, q) {
+  return mayAskOnline(w, q) ? remoteSuggest().get(store.get('searchEngine'), q) : [];
+}
 // The × on a suggestion: forget that page, or every results page of that search.
 function forgetSuggestion(row) {
   if (row?.kind === 'history') library.removeHistory(String(row.url || ''));
@@ -743,6 +771,8 @@ function registerIpc() {
   handle('lib:bookmarks', (_w, q) => library.searchBookmarks(String(q || '')));
   handle('lib:history', (_w, q) => library.searchHistory(String(q || '')));
   handle('suggest', suggestions);
+  handle('suggest:more', (w, q) => moreSuggestions(w, q));
+  on('suggest:warm', (w) => { if (onlineOn(w)) remoteSuggest().warm(store.get('searchEngine')); });
   handle('suggest:forget', (_w, row) => forgetSuggestion(row));
   handle('lib:suggest', (_w, q) => library.suggest(String(q || '')));
 
@@ -939,6 +969,8 @@ function registerIpc() {
   });
   // The new tab's search bar: the same suggestions as the address bar.
   ipcMain.handle('page:suggest', (e, q) => { const w = burrowPage(e, 'newtab'); return w ? suggestions(w, q) : null; });
+  ipcMain.on('page:suggest-warm', (e) => { const w = burrowPage(e, 'newtab'); if (w && onlineOn(w)) remoteSuggest().warm(store.get('searchEngine')); });
+  ipcMain.handle('page:suggest-more', (e, q) => { const w = burrowPage(e, 'newtab'); return w ? moreSuggestions(w, q) : []; });
   ipcMain.handle('page:suggest-forget', (e, row) => { if (burrowPage(e, 'newtab')) forgetSuggestion(row); });
   ipcMain.on('page:suggest-pick', (e, row) => {
     const w = burrowPage(e, 'newtab');
@@ -947,7 +979,7 @@ function registerIpc() {
     else if (row.kind === 'answer') {
       clipboard.writeText(String(row.value || '').slice(0, 1000));
       w.toasts.show({ text: `Copied ${row.value}`, kind: 'success' });
-    } else w.tabs.navigateFrom(e.sender, String(row.url || row.text || ''));
+    } else w.tabs.navigateFrom(e.sender, String(row.url || row.text || '')); // (a phrase is searched for)
   });
   ipcMain.on('page:navigate', (e, text) => {
     const w = burrowPage(e);
@@ -1021,7 +1053,7 @@ app.whenReady().then(() => {
   if (SELFTEST) {
     require('./selftest').run({
       app, ui: mainWin.ui, tabs: mainWin.tabs, library, downloads, setTheme, setPrefs, store, dir: SELFTEST,
-      mainWin, openWindow, windows, session, getNotes: () => notes, sweepSleep, getFocus: () => focus, getStats: () => stats, statLine, getCare: () => care, getFun: () => fun, setNight, getPerms: () => perms, showWhatsNew, checkWhatsNew, getUpdates: () => updates, linkFromArgs, clearData,
+      mainWin, openWindow, windows, session, getNotes: () => notes, sweepSleep, getFocus: () => focus, getStats: () => stats, statLine, getCare: () => care, getFun: () => fun, setNight, getPerms: () => perms, showWhatsNew, checkWhatsNew, getUpdates: () => updates, linkFromArgs, clearData, remoteSuggestFor: remoteSuggest,
     });
   }
 });

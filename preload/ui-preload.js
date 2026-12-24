@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('burrow', {
   copy: send('clip:write'),
   suggest: (q) => ipcRenderer.invoke('suggest', q),
   forgetSuggestion: (row) => ipcRenderer.invoke('suggest:forget', row),
+  suggestMore: (q) => ipcRenderer.invoke('suggest:more', q),
+  suggestWarm: send('suggest:warm'),
   perms: {
     onAsk: listen('perm-ask'),
     onDone: listen('perm-done'),
