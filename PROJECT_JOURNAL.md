@@ -285,6 +285,15 @@ Presets: Signal red (default), Tomato, Klein, Matcha, Plum, Teal, Amber, Graphit
 | Undo toasts for closing tabs, "close others / to the right" and tidy-up | ✅ done (tested) |
 | System messages as toasts (downloads, warnings, updates, errors), whatever Mochi's setting | ✅ done (tested) |
 | Windows installer | ✅ done (v0.2.0) |
+| Google sign-in: "Chrome pieces" (default) or Electron identity, Ctrl+K to switch, an offer of another method when Google refuses | ✅ done (signed in for real on 2026-11-20) |
+| Burrow's own menu on the empty tab strip (new tab / window, bookmarks bar, tabs at the side, minimise / maximise / close) | ✅ done (tested with Windows' real right-click message) |
+| Move to window → New window, also for a window's only tab | ✅ done (tested) |
+| Mochi's menu describes each item as you move over it | ✅ done (tested) |
+| Suggestions from this computer: open tabs, past searches, well-known sites, better ranking; private windows see none of your history | ✅ done (tested) |
+| Quick answers in the address bar (sums, unit conversions); pick to copy | ✅ done (tested) |
+| Addresses finish themselves (sites you use a lot); arrow keys, Esc, × to remove from history | ✅ done (tested with real key presses) |
+| The same suggestions on the new tab's search bar | ✅ done (tested) |
+| Suggestions from your search engine (step 3) | planned |
 
 ---
 
@@ -310,16 +319,24 @@ WOAHDAMN/
 │  ├─ notes.js            notes, one per website (notes.json); Markdown export
 │  ├─ reader.js           reader mode: runs Mozilla Readability safely and hands the article to the reader page
 │  ├─ tabs.js             tabs + workspaces: create/close/switch, reopen closed, session restore
-│  ├─ library.js          history + bookmarks (history.json / bookmarks.json), address suggestions
+│  ├─ library.js          history + bookmarks (history.json / bookmarks.json); the older suggestions Ctrl+K uses
+│  ├─ suggest.js          address-bar suggestions from this computer: ranking, past searches, open tabs; finishing addresses
+│  ├─ answers.js          quick answers in the address bar: sums and unit conversions (a small parser, nothing is run)
+│  ├─ popular.js          the built-in list of well-known sites (hand-picked, 383)
+│  ├─ signin.js           Google sign-in: the "Chrome pieces" / Electron-identity methods, spotting Google's refusal
 │  ├─ downloads.js        saves downloads to your Downloads folder, tracks progress (downloads.json)
 │  ├─ selftest.js         developer-only: drives Burrow and saves screenshots (BURROW_SELFTEST=<folder>)
 │  ├─ store.js            saves settings + open tabs to a JSON file (crash-safe writes)
 │  └─ url.js              turns address-bar text into a URL or a search
 ├─ preload/               ── safe bridges between pages and the brain ──
 │  ├─ ui-preload.js       gives Burrow's interface its `window.burrow` controls
-│  └─ tab-preload.js      gives Burrow's own pages (new tab) a read-only theme + search; websites get nothing
+│  ├─ toast-preload.js    the toast layer's bridge (size, button presses)
+│  └─ tab-preload.js      Burrow's own pages get `window.burrowPage`; every web page gets the Google sign-in pieces and the insecure-password warning
 ├─ shared/                ── code used by both the brain and the pages ──
-│  ├─ theme.js            the colour engine: one seed colour → every colour token, with contrast checks
+│  ├─ util.js             small helpers used everywhere: esc, pad, siteHost / fullHost, dayKey, looksLikeUrl
+│  ├─ suggest-box.js      the suggestion list under a search field (address bar and new tab share it)
+│  ├─ changelog.js        what changed in each version, for the "What's new" popup
+│  ├─ theme.js            the colour engine: one seed colour → every colour token (Soft paper and Classic), with contrast checks
 │  ├─ ai.js               Ask AI: the AI sites, how to open each one, and "does this look like a question?"
 │  └─ mochi.js            Mochi's pixel sprites (idle, blink, happy, wave) drawn as SVG
 └─ ui/                    ── what you see ──
@@ -328,7 +345,9 @@ WOAHDAMN/
    ├─ toast.html / .js    the toast layer's page (draws the messages, reports its size)
    ├─ index.html          the browser's interface (one page)
    ├─ ui.css / ui.js      tab strip, sidebar tabs, toolbar, Mochi popping into the strip
-   ├─ overlay.js          things that float over websites: workspace menu, address suggestions
+   ├─ overlay.js          things that float over websites: workspace menu, ☰ menu, the address bar's suggestions
+   ├─ suggest.css         how the suggestion list looks (address bar and new tab)
+   ├─ whatsnew.js         the "What's new" popup after an update
    ├─ panel.css / panel.js   side panel: Bookmarks, History, Downloads, Settings
    ├─ bmbar.js            the bookmarks bar (and its » overflow menu)
    ├─ find.js             the find-in-page bar
@@ -527,6 +546,10 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - Your first `npm run release` created **two** v0.2.0 releases: electron-builder uploads the installer and the portable copy at the same time, and when no release exists yet both uploads create one. `latest.yml` (needed for auto-update) didn't arrive.
 - Fix: `npm run release` now runs `scripts/release.js`, which creates the one release first (or stops if there are duplicates), then builds and uploads into it, and finally checks that all four files are there (installer, blockmap, portable, latest.yml).
 
+**2026-12-24 — Journal brought up to date**
+- The progress log had every change, but the reference sections had fallen behind. Updated: the file map (8 files were missing), the feature list (everything since 0.3.0), known issues (the Google sign-in note still described the old Firefox disguise; the "next" line pointed at 0.2.0), and the roadmap (auto-updates have worked since 0.2.0).
+- From now on, every change also updates those sections, not only the log.
+
 **2026-12-24 — Welcome tour cards in Soft paper**
 - Soft paper rounded each card but kept Classic's shared grid of lines, so edges ran into each other; the chosen AI card still had Classic's bar along its top. Now each card has its own edge with a gap between, the chosen one a soft tint and an accent edge, and the buttons inside are rounded. The step list and the "no other browsers found" note were tidied too. Classic is unchanged.
 - The 'welcome' self-test part now also screenshots the card steps in Soft paper light and Classic dark.
@@ -593,8 +616,11 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 ## 10. Known issues / next up
 - Quick links can only be reordered with the mouse (no keyboard reordering yet).
 - Picture-in-picture only finds videos on the page itself, not inside embedded frames (e.g. a YouTube video embedded on another site).
-- Google sign-in relies on Google accepting a Firefox identity on its sign-in pages; if Google changes its checks, sign-in could be refused again.
-- **Next:** your first release (v0.2.0) when you're ready; then the parked items (phase 15 password manager, "Ask AI about this page", Mochi answers).
+- Google sign-in works because Google accepts Burrow with the "Chrome pieces"; Google changes its checks, so it could refuse again. Burrow then offers another method, and Ctrl+K can switch.
+- Ctrl+K still uses the older history suggestions (`library.suggest`), not the new ranking.
+- Suggestions from search engines (step 3): Bing answered with nothing and Startpage redirected when checked on 2026-12-19; those two may stay "from this computer only".
+- The built-in site list is checked by hand: a few sites (TikTok, AliExpress, National Geographic) couldn't be reached from India when checked.
+- **Next:** suggestions step 3 (your search engine's phrases), then gestures and tester badges (phase 16), the Burrow adventure (phase 17).
 - Installers are **unsigned**: the first install shows "Windows protected your PC" (More info → Run anyway). Signing (SignPath or Microsoft Store) can be added later.
 - Updates only work in the installed copy; the portable .exe has to be replaced by hand.
 - Night mode's page tint is a see-through layer on top of each page; a few sites with unusual layering may show it slightly differently.
@@ -622,11 +648,11 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 | 13 | Mochi, fun: offline game, carrots + outfits, reading time + idle life, bedtime wind-down | ✅ done |
 | 14 | Polish, accessibility, site permissions, clear data, default browser, crash page, installer + auto-update | ✅ done |
 | 15 | v0.3.0: "Soft paper" design system + UX fundamentals (tokens, restyle, Classic kept as a choice, honest address bar, informative tabs, loading bar, undo toasts, status colours, two voices, density) | ✅ done (release: `npm version minor`) |
-| 16 | v0.3.x: search suggestions, touchpad + mouse gestures, tester badges | planned |
+| 16 | v0.3.x: search suggestions (steps 1–2 done, step 3 next), touchpad + mouse gestures, tester badges | in progress |
 | 17 | v0.4.0: the Burrow adventure (Game Boy-style, our own game) | planned |
 | 18 | v0.5.x: tab groups + pinned, ad & tracker blocker, screenshots, send to phone (QR), file converter + shrinker, "What are you here for?", endless-scroll nudge, focus schedule | planned |
 | 19 | Password manager + password import | later |
-| later | Mochi answers with your own AI key; code signing; auto-updates | parked |
+| later | Mochi answers with your own AI key; code signing | parked |
 
 ---
 
