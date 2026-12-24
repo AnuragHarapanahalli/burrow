@@ -527,6 +527,10 @@ Your settings and open tabs are saved in `%APPDATA%\burrow\burrow-state.json`. D
 - Your first `npm run release` created **two** v0.2.0 releases: electron-builder uploads the installer and the portable copy at the same time, and when no release exists yet both uploads create one. `latest.yml` (needed for auto-update) didn't arrive.
 - Fix: `npm run release` now runs `scripts/release.js`, which creates the one release first (or stops if there are duplicates), then builds and uploads into it, and finally checks that all four files are there (installer, blockmap, portable, latest.yml).
 
+**2026-12-24 — Welcome tour cards in Soft paper**
+- Soft paper rounded each card but kept Classic's shared grid of lines, so edges ran into each other; the chosen AI card still had Classic's bar along its top. Now each card has its own edge with a gap between, the chosen one a soft tint and an accent edge, and the buttons inside are rounded. The step list and the "no other browsers found" note were tidied too. Classic is unchanged.
+- The 'welcome' self-test part now also screenshots the card steps in Soft paper light and Classic dark.
+
 **2026-12-19 — Suggestions step 2: how it feels (v0.3.3)**
 - One suggestion list for both places: `shared/suggest-box.js` (behaviour) and `ui/suggest.css` (looks), used by the address bar and the new tab's search bar.
 - **Completion** (`complete()` in main/suggest.js): only for sites you really use (3 visits, or a bookmark), and after a "/" for pages you've been to twice. Never in private windows, never for the built-in site list, and not after a space. When an address is finished for you, Enter goes there; otherwise Enter does what you typed.

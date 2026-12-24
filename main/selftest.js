@@ -566,6 +566,7 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     await wjs("document.querySelector('#engines [data-engine=bing]').click()");
     await wait(300);
     check(await until(async () => store.get('searchEngine') === 'bing' && store.get('searchChosen')), 'step 3 picks the search engine');
+    await shot('17bb-welcome-search', true);
     await wjs("document.getElementById('next').click()");
     await wait(300);
     // Sign-in buttons open the AI's own sign-in page (recorded here instead of really opening it)
@@ -594,6 +595,19 @@ async function run({ app, ui, tabs, library, downloads, setTheme, setPrefs, stor
     await wjs("document.getElementById('next').click()");
     check(await until(async () => ((await wjs("document.getElementById('summary').textContent")).includes('Bing'))), 'the last step sums up your choices');
     check((await wjs("document.getElementById('summary').textContent")).includes('bedtime 23:00'), 'including Mochi\'s settings');
+    // The card steps in the other looks, for the screenshots: Soft paper light, then Classic dark.
+    for (const [lk, md] of [['soft', 'light'], ['classic', 'dark']]) {
+      setTheme({ look: lk, mode: md });
+      await until(async () => (await wjs('document.documentElement.dataset.look + document.documentElement.dataset.mode')) === lk + md);
+      for (const n of [1, 3, 4, 5]) {
+        await wjs(`document.querySelectorAll('#stepList li button')[${n}].click()`);
+        await wait(400); // (each step slides in)
+        await shot(`17f-welcome-${lk}-${md}-${n + 1}`, true);
+      }
+    }
+    setTheme({ look: 'soft', mode: 'dark' });
+    await wjs("document.querySelectorAll('#stepList li button')[7].click()");
+    await wait(300);
     await wjs("document.getElementById('go').click()");
     check(await until(async () => store.get('onboarded') === true && wt.url.startsWith('burrow://newtab')), 'Start browsing finishes the tour and opens a new tab');
     tabs.close(wt.id);

@@ -49,6 +49,7 @@ kbd { font-family: var(--pixel); font-size: 11px; border: 1px solid var(--line);
 
 .cards { display: grid; gap: 0; border-left: var(--hair); border-top: var(--hair); }
 .cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cards > .note { grid-column: 1 / -1; margin: 0; padding: 14px 18px; border-right: var(--hair); border-bottom: var(--hair); } /* "No other browsers found…" across the whole row */
 .card {
   display: flex; flex-direction: column; gap: 3px; padding: 16px 18px; text-align: left;
   border-right: var(--hair); border-bottom: var(--hair); transition: background-color .12s, color .12s;

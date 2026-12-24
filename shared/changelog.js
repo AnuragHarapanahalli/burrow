@@ -13,7 +13,10 @@
         'Arrow keys put a suggestion in the bar so you can edit it, Esc brings back what you typed, and × removes a page or past search from your history.',
         'Quick answers: type “45*12” or “5 km in miles” and pick the result to copy it.',
       ],
-      fixed: ['Private windows no longer suggest your history and bookmarks in the address bar.'],
+      fixed: [
+        'Private windows no longer suggest your history and bookmarks in the address bar.',
+        'In Soft paper, the welcome tour’s cards have clean edges, and the one you picked has a clear outline.',
+      ],
       thanks: [],
     },
     {
